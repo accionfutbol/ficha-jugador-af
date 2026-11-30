@@ -2115,6 +2115,7 @@ function show(p){
   setTimeout(()=>{ renderChart(p); renderDonutAsis(p); }, 100);
   if (p && p.rut) {
     cargarEvaluacionesEntrenador(p.rut);
+    actualizarPartidosFicha(p);
   }
 }
 function fichaHTML(p){
@@ -2187,10 +2188,15 @@ function fichaHTML(p){
   '<div class="sem-dots"><span class="sem-dot active" id="sem-dot-0"></span><span class="sem-dot" id="sem-dot-1"></span></div>'+
   '<div class="swipe-hint" id="swipe-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 17l5-5-5-5M6 17l5-5-5-5"/></svg>Desliza para ver 2do semestre</div>'+
   '<div class="fcard"><div class="fsect"><i></i>Información de partidos</div>'+
-    (hayPart?'<div class="pg"><div class="pcard"><div class="v">'+(p.min||0)+'</div><div class="l">Minutaje total</div></div>'+
-    '<div class="pcard"><div class="v">'+(p.part||0)+'</div><div class="l">Partidos jugados</div></div></div>'+
+    '<div id="ficha-partidos-info">'+
+    (hayPart?'<div class="pg"><div class="pcard"><div class="v" id="ficha-min">'+(p.min||0)+'</div><div class="l">Minutaje total</div></div>'+
+    '<div class="pcard"><div class="v" id="ficha-part">'+(p.part||0)+'</div><div class="l">Partidos jugados</div></div></div>'+
     '<div style="margin-top:10px;font-size:12px;color:var(--muted);line-height:1.4">Total de minutos jugados entre partidos de torneo y amistoso</div>'+
-    (tb?'<div style="margin-top:12px">'+tb+'</div>':''):todo)+'</div>';
+    (tb?'<div style="margin-top:12px">'+tb+'</div>':'')
+    :'<div class="pg"><div class="pcard"><div class="v" id="ficha-min"><div class="spin" style="width:20px;height:20px;margin:0 auto"></div></div><div class="l">Minutaje total</div></div>'+
+    '<div class="pcard"><div class="v" id="ficha-part"><div class="spin" style="width:20px;height:20px;margin:0 auto"></div></div><div class="l">Partidos jugados</div></div></div>'+
+    '<div style="margin-top:10px;font-size:12px;color:var(--muted);line-height:1.4">Total de minutos jugados entre partidos de torneo y amistoso</div>')
+    +'</div></div>';
 }
 let DONUT_ASIS=null;
 function renderDonutAsis(p){
@@ -2382,8 +2388,10 @@ $('pdf').onclick=async ()=>{
   sec('Asistencia · últimos 3 meses',[
     [tm3[0].name,av(tm3[0].idx)],[tm3[1].name,av(tm3[1].idx)],[tm3[2].name,av(tm3[2].idx)]
   ]);
+  var pMin = fichaPartidosReales ? fichaPartidosReales.min : p.min;
+  var pPart = fichaPartidosReales ? fichaPartidosReales.part : p.part;
   sec('Rendimiento en partidos',[
-    ['Minutaje total',p.min?p.min+' min':''],['Partidos jugados',p.part]
+    ['Minutaje total',pMin?pMin+' min':''],['Partidos jugados',pPart]
   ]);
   // ── Evaluaciones completas desde currentEvalData ──
   const evalBadgeTxt=n=>{if(!n&&n!==0)return '';n=parseFloat(n);if(n>=6)return 'DESTACADO';if(n>=5)return 'ACEPTABLE';return 'EN DESARROLLO';};
@@ -3235,6 +3243,50 @@ function renderPartidos(partidos, el){
       html+='</div>';
     });
     el.innerHTML=html;
+}
+
+/* ══ ACTUALIZAR PARTIDOS EN FICHA (datos reales desde API) ══ */
+let fichaPartidosReales = null;
+async function actualizarPartidosFicha(p) {
+  fichaPartidosReales = null;
+  try {
+    const user = fbAuth.currentUser;
+    if (!user) return;
+    const email = user.email.toLowerCase();
+    const ruts = esAdmin() ? [normRut(p.rut)].filter(Boolean)
+      : (user.displayName || '').split('|').map(r => r.trim()).filter(Boolean);
+    const correo = esAdmin() ? (p.correoAp || email) : email;
+    const params = new URLSearchParams();
+    if (ruts.length) params.set('rut', ruts.join(','));
+    params.set('correo', correo);
+    const idToken = await user.getIdToken();
+    params.set('idToken', idToken);
+    const cacheKey = CACHE_KEY_PARTIDOS + '_FICHA_' + normRut(p.rut);
+    const cached = cacheGet(cacheKey);
+    let partidos;
+    if (cached) {
+      partidos = cached;
+      if (cacheAge(cacheKey) > TTL_PARTIDOS / 2 / 1000) {
+        fetch(API_PARTIDOS + '?' + params.toString(), { cache: 'no-store' })
+          .then(r => r.json()).then(d => { if (d.partidos) cacheSet(cacheKey, d.partidos, TTL_PARTIDOS); });
+      }
+    } else {
+      const res = await fetch(API_PARTIDOS + '?' + params.toString(), { cache: 'no-store' });
+      const data = await res.json();
+      if (data.error) return;
+      partidos = data.partidos || [];
+      cacheSet(cacheKey, partidos, TTL_PARTIDOS);
+    }
+    const totMin = partidos.reduce((s, x) => s + (parseInt(x.minutos) || 0), 0);
+    const totPart = partidos.length;
+    fichaPartidosReales = { min: totMin, part: totPart };
+    const elMin = document.getElementById('ficha-min');
+    const elPart = document.getElementById('ficha-part');
+    if (elMin) elMin.textContent = totMin;
+    if (elPart) elPart.textContent = totPart;
+  } catch (e) {
+    console.error('Error actualizando partidos ficha:', e);
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════
