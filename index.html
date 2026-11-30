@@ -3253,28 +3253,36 @@ async function actualizarPartidosFicha(p) {
     const user = fbAuth.currentUser;
     if (!user) return;
     const email = user.email.toLowerCase();
-    const ruts = esAdmin() ? [normRut(p.rut)].filter(Boolean)
-      : (user.displayName || '').split('|').map(r => r.trim()).filter(Boolean);
-    const correo = esAdmin() ? (p.correoAp || email) : email;
+    const rutJugador = normRut(p.rut);
     const params = new URLSearchParams();
-    if (ruts.length) params.set('rut', ruts.join(','));
-    params.set('correo', correo);
+    if (esAdmin()) {
+      params.set('rut', rutJugador);
+      params.set('correo', p.correoAp || email);
+    } else {
+      const ruts = (user.displayName || '').split('|').map(r => r.trim()).filter(Boolean);
+      if (ruts.length) params.set('rut', ruts.join(','));
+      params.set('correo', email);
+    }
     const idToken = await user.getIdToken();
     params.set('idToken', idToken);
-    const cacheKey = CACHE_KEY_PARTIDOS + '_FICHA_' + normRut(p.rut);
+    const cacheKey = CACHE_KEY_PARTIDOS + '_FICHA_' + rutJugador;
     const cached = cacheGet(cacheKey);
     let partidos;
     if (cached) {
       partidos = cached;
       if (cacheAge(cacheKey) > TTL_PARTIDOS / 2 / 1000) {
         fetch(API_PARTIDOS + '?' + params.toString(), { cache: 'no-store' })
-          .then(r => r.json()).then(d => { if (d.partidos) cacheSet(cacheKey, d.partidos, TTL_PARTIDOS); });
+          .then(r => r.json()).then(d => {
+            if (!d.partidos) return;
+            var filtrados = d.partidos.filter(x => normRut(x.rut) === rutJugador);
+            cacheSet(cacheKey, filtrados, TTL_PARTIDOS);
+          });
       }
     } else {
       const res = await fetch(API_PARTIDOS + '?' + params.toString(), { cache: 'no-store' });
       const data = await res.json();
       if (data.error) return;
-      partidos = data.partidos || [];
+      partidos = (data.partidos || []).filter(x => normRut(x.rut) === rutJugador);
       cacheSet(cacheKey, partidos, TTL_PARTIDOS);
     }
     const totMin = partidos.reduce((s, x) => s + (parseInt(x.minutos) || 0), 0);
