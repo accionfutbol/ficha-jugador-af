@@ -3295,7 +3295,7 @@ function renderEvalFisica(fisica){
   [1,2].forEach(function(s){
     var d = s===1 ? fisica.primerSemestre : fisica.segundoSemestre;
     if(!d){ var em=document.getElementById('fis-'+s+'-empty'); if(em) em.textContent='Sin evaluación física '+s+'° semestre'; return; }
-    var html=[fisBar('Salto',d.salto,'cm',d.estado),fisBar('Velocidad 30m',d.vel30,'s',d.estado),fisBar('Test 30-15 IFT',d.ift,'km/h',d.estado)].join('');
+    var html=[fisBar('Salto',d.salto,'cm',d.saltoEst||d.estado),fisBar('Velocidad 30m',d.vel30,'s',d.velEst||d.estado),fisBar('Test 30-15 IFT',d.ift,'km/h',d.iftEst||d.estado)].join('');
     var hay=d.salto||d.vel30||d.ift;
     if(!hay||html===''){ var em=document.getElementById('fis-'+s+'-empty'); if(em) em.textContent='Sin evaluación física '+s+'° semestre'; return; }
     var ct=document.getElementById('fis-'+s+'-content');
