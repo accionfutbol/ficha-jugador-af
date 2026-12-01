@@ -1082,6 +1082,18 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
       </div>
     </div>
 
+    <!-- VERANO 2027 -->
+    <div class="home-category">
+      <div class="home-cat-label">Verano 2027</div>
+      <div class="home-cards">
+        <div class="home-card home-card-primary" id="btn-soccer-camp" style="cursor:pointer">
+          <div class="home-card-icon pink"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></div>
+          <div class="home-card-name">Soccer Camp</div>
+          <div class="home-card-desc">Verano de Alto Rendimiento 2027</div>
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <!-- Sub-menú nutrición (se muestra al hacer click en Nutrición) -->
@@ -3276,6 +3288,24 @@ if($('bna-partidos')) $('bna-partidos').onclick=function(){ showPartidos(); bnav
 if($('bna-fotos')) $('bna-fotos').onclick=function(){ showFotos(); bnavSetActive('bna-fotos'); };
 if($('bna-salir')) $('bna-salir').onclick=function(){ firebase.auth().signOut().then(()=>location.reload()); };
 if($('btn-nutricion')) $('btn-nutricion').onclick=toggleNutricion;
+
+if($('btn-soccer-camp')) $('btn-soccer-camp').onclick=function(){
+  var CAMP_FORMS = {
+    'las condes': 'https://forms.gle/U7oLiF1dKgSFdwTK7',
+    'peñalolen':  'https://forms.gle/MVP3vTWyDdjLVPj48',
+    'peñalolén':  'https://forms.gle/MVP3vTWyDdjLVPj48',
+    'la florida': 'https://forms.gle/MVP3vTWyDdjLVPj48',
+    'maipu':      'https://forms.gle/QXnL5imRFgdGF8ju7',
+    'maipú':      'https://forms.gle/QXnL5imRFgdGF8ju7'
+  };
+  var sede = '';
+  var jug = jugadoresAsociados();
+  if(current && current.sede) sede = current.sede;
+  else if(jug.length && jug[0].sede) sede = jug[0].sede;
+  var url = CAMP_FORMS[(sede||'').toLowerCase().trim()];
+  if(url){ window.open(url,'_blank'); }
+  else { showToast('No se encontró formulario para tu sede'+(sede?' ('+sede+')':'')); }
+};
 
 function badgeEstado(e){
   const v=(e||'').toUpperCase();
