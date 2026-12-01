@@ -350,10 +350,10 @@ footer strong{color:var(--muted)}
 
 /* ══ HOME / LANDING ══ */
 .home-view{
-  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
   position:relative;overflow:hidden;
   background:linear-gradient(160deg,#0e0e12 0%,#120810 60%,#0c0c0e 100%);
-  padding:40px 24px;
+  padding:40px 24px 100px;
 }
 .home-view::before{
   content:"";position:absolute;inset:0;
@@ -369,17 +369,22 @@ footer strong{color:var(--muted)}
   animation:homeRise .6s cubic-bezier(.22,1,.36,1);
 }
 @keyframes homeRise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.home-header{
+  position:relative;z-index:2;text-align:center;padding:48px 24px 32px;
+  animation:homeRise .6s cubic-bezier(.22,1,.36,1);
+}
 .home-logo{
-  width:150px;height:150px;object-fit:contain;margin-bottom:28px;
+  width:100px;height:100px;object-fit:contain;margin-bottom:16px;
   filter:drop-shadow(0 10px 36px rgba(255,46,147,.35));
 }
 .home-title{
   font-family:'Oswald';font-weight:700;text-transform:uppercase;
-  font-size:clamp(28px,6vw,44px);line-height:1.15;letter-spacing:.04em;
-  color:var(--ink);margin-bottom:44px;
+  font-size:clamp(24px,5vw,36px);line-height:1.15;letter-spacing:.04em;
+  color:var(--ink);margin-bottom:6px;
 }
 .home-title em{color:var(--pink);font-style:normal}
-.home-buttons{display:flex;flex-direction:column;gap:14px;width:100%;max-width:380px}
+.home-subtitle{color:var(--muted);font-size:14px;margin:0}
+.home-buttons{display:flex;flex-direction:column;gap:14px;width:100%;max-width:380px;display:none}
 .home-btn{
   display:flex;align-items:center;gap:14px;width:100%;cursor:pointer;
   border-radius:14px;padding:18px 24px;border:1.5px solid var(--line);
@@ -396,6 +401,76 @@ footer strong{color:var(--muted)}
 }
 .home-btn-primary:hover{filter:brightness(1.08)}
 .home-btn-ghost:hover{border-color:var(--pink);background:var(--panel2)}
+
+/* ── HOME GRID (tarjetas dashboard) ── */
+.home-grid-wrap{
+  position:relative;z-index:2;max-width:720px;margin:0 auto;padding:0 20px;
+  animation:homeRise .6s cubic-bezier(.22,1,.36,1) .1s both;
+}
+.home-category{margin-bottom:28px}
+.home-cat-label{
+  display:flex;align-items:center;gap:8px;
+  font-family:'Oswald';letter-spacing:.2em;text-transform:uppercase;
+  font-size:11px;color:var(--pink);margin-bottom:14px;padding-left:4px;
+}
+.home-cat-label::before{content:"";width:6px;height:6px;background:var(--pink);border-radius:50%;flex-shrink:0}
+.home-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.home-card{
+  display:flex;flex-direction:column;cursor:pointer;
+  border-radius:16px;padding:20px 18px;border:1px solid var(--line);
+  background:var(--panel);position:relative;overflow:hidden;
+  transition:border-color .2s,transform .12s,background .2s;
+  text-align:left;-webkit-tap-highlight-color:transparent;
+}
+.home-card:active{transform:scale(.97)}
+.home-card:hover{border-color:rgba(255,46,147,.4);background:var(--panel2)}
+.home-card-icon{
+  width:44px;height:44px;border-radius:12px;flex-shrink:0;margin-bottom:14px;
+  display:flex;align-items:center;justify-content:center;font-size:22px;
+}
+.home-card-icon.pink{background:rgba(255,46,147,.12);border:1px solid rgba(255,46,147,.25)}
+.home-card-icon.green{background:rgba(39,194,129,.12);border:1px solid rgba(39,194,129,.25)}
+.home-card-icon.amber{background:rgba(255,176,32,.12);border:1px solid rgba(255,176,32,.25)}
+.home-card-icon.blue{background:rgba(80,160,255,.12);border:1px solid rgba(80,160,255,.25)}
+.home-card-name{
+  font-family:'Oswald';font-weight:600;text-transform:uppercase;
+  font-size:13px;color:var(--ink);line-height:1.2;margin-bottom:4px;
+}
+.home-card-desc{font-size:11.5px;color:var(--muted);line-height:1.4}
+.home-card::after{
+  content:"";position:absolute;right:-20px;top:-20px;width:70px;height:70px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,46,147,.08),transparent 65%);pointer-events:none;
+}
+.home-card-primary{
+  border-color:rgba(255,46,147,.35);
+  background:linear-gradient(135deg,rgba(255,46,147,.08),rgba(199,15,110,.04));
+}
+.home-card-primary:hover{border-color:var(--pink);background:linear-gradient(135deg,rgba(255,46,147,.14),rgba(199,15,110,.08))}
+
+/* ══ BOTTOM NAV (apoderado) ══ */
+.bnav-apo{
+  position:fixed;bottom:0;left:0;right:0;z-index:200;
+  background:rgba(16,16,19,.97);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-top:1px solid var(--line);
+  display:none;
+  padding:6px 0 calc(6px + env(safe-area-inset-bottom, 0px));
+}
+.bnav-apo.show{display:flex}
+.bnav-apo-inner{
+  display:flex;justify-content:space-around;align-items:center;
+  max-width:560px;margin:0 auto;width:100%;
+}
+.bnav-apo-tab{
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  background:none;border:none;cursor:pointer;
+  color:var(--muted2);font-size:10px;font-family:'Oswald',sans-serif;
+  letter-spacing:.06em;text-transform:uppercase;padding:8px 12px;
+  transition:color .15s;-webkit-tap-highlight-color:transparent;
+}
+.bnav-apo-tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bnav-apo-tab.active{color:var(--pink)}
+.bnav-apo-tab.active svg{stroke:var(--pink)}
 .nutricion-sub{display:flex;flex-direction:column;gap:8px;padding:0 12px;margin-top:-4px;margin-bottom:8px;animation:rise .3s ease}
 .nutricion-opt{font-size:13px!important;padding:14px 18px!important;border-left:3px solid var(--pink)!important;margin-left:8px}
 .nutri-frame-wrap{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:16px}
@@ -553,14 +628,6 @@ footer strong{color:var(--muted)}
 .insignia-gold .insignia-logo{background:rgba(255,193,7,.25);color:#ffc107}
 .insignia-diamond{background:rgba(100,200,255,.12);border-color:rgba(100,200,255,.5);color:#64c8ff}
 .insignia-diamond .insignia-logo{background:rgba(100,200,255,.25);color:#64c8ff}
-/* ── botón Gira ── */
-.gira-btn{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#1a0a2e,#2d1250);border:1.5px solid rgba(255,46,147,.5);border-radius:14px;padding:16px 20px;color:#fff;text-decoration:none;width:100%;margin-top:14px;cursor:pointer;transition:border-color .15s,box-shadow .15s;box-sizing:border-box}
-.gira-btn:hover{border-color:var(--pink);box-shadow:0 4px 20px rgba(255,46,147,.2)}
-.gira-btn-icon{font-size:28px;flex-shrink:0}
-.gira-btn-text{flex:1}
-.gira-btn-title{font-family:'Oswald',sans-serif;font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
-.gira-btn-sub{font-size:11px;color:rgba(255,255,255,.6);margin-top:2px}
-.gira-btn-arrow{color:var(--pink);font-size:18px}
 
 
 /* ══ AUTH ══ */
@@ -602,14 +669,6 @@ footer strong{color:var(--muted)}
 .insignia-silver{background:rgba(180,180,190,.12);border-color:rgba(180,180,190,.5);color:#b0b0be}
 .insignia-gold{background:rgba(255,193,7,.12);border-color:rgba(255,193,7,.5);color:#ffc107}
 .insignia-diamond{background:rgba(100,200,255,.12);border-color:rgba(100,200,255,.5);color:#64c8ff}
-/* ══ GIRA ══ */
-.gira-btn{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#1a0a2e,#2d1250);border:1.5px solid rgba(255,46,147,.5);border-radius:14px;padding:16px 20px;color:#fff;text-decoration:none;margin-top:14px;cursor:pointer;transition:border-color .15s,box-shadow .15s;box-sizing:border-box}
-.gira-btn:hover{border-color:var(--pink);box-shadow:0 4px 20px rgba(255,46,147,.2)}
-.gira-btn-icon{font-size:26px;flex-shrink:0}
-.gira-btn-text{flex:1}
-.gira-btn-title{font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
-.gira-btn-sub{font-size:11px;color:rgba(255,255,255,.6);margin-top:2px}
-.gira-btn-arrow{color:var(--pink);font-size:18px}
 
 
 .reg-num-btn{
@@ -938,67 +997,131 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
 
 <!-- ══ HOME / LANDING ══ -->
 <div class="home-view" id="view-home">
-  <div class="home-content">
+  <div class="home-header">
     <img class="home-logo" id="homeLogo" alt="Acción Fútbol">
-    <h1 class="home-title">Bienvenidos a<br><em>Acción Fútbol</em></h1>
-    <div class="home-buttons">
-      <button class="home-btn home-btn-primary" id="btn-ficha" aria-label="Ver ficha completa del jugador con asistencia y evaluaciones">
-        <span class="home-btn-icon">📋</span>
-        <span>Ficha Jugador</span>
-      </button>
-      <button class="home-btn home-btn-ghost" id="btn-partidos" aria-label="Ver detalles de partidos y minutaje" style="display:none">
-        <span class="home-btn-icon">⚽</span>
-        <span>Detalles de Partidos</span>
-      </button>
-      <button class="home-btn home-btn-ghost" id="btn-planificaciones" aria-label="Ver planificaciones de entrenamientos" style="display:none">
-        <span class="home-btn-icon">📅</span>
-        <span>Planificaciones</span>
-      </button>
-      <button class="home-btn home-btn-ghost" id="btn-calendario" aria-label="Ver calendario de entrenamientos Seniors" style="display:none">
-        <span class="home-btn-icon">🗓️</span>
-        <span>Calendario Seniors</span>
-      </button>
-      <a class="home-btn home-btn-ghost" id="btn-ig-senior" href="https://www.instagram.com/accionfutbolsenior?igsh=MThkMTVnaDRrdm51cA==" target="_blank" rel="noopener" aria-label="Visitar Instagram de Acción Fútbol Senior" style="display:none;text-decoration:none">
-        <span class="home-btn-icon">📸</span>
-        <span>Instagram Acción Fútbol Senior</span>
-      </a>
-      <button class="home-btn home-btn-ghost" id="btn-fotos" aria-label="Ver fotos y videos de entrenamientos y partidos">
-        <span class="home-btn-icon">📷</span>
-        <span>Fotos y Videos</span>
-      </button>
-      <button class="home-btn home-btn-ghost" id="btn-indumentaria" aria-label="Solicitar indumentaria (uniforme)">
-        <span class="home-btn-icon">👕</span>
-        <span>Solicitud de Indumentaria</span>
-      </button>
-      <a class="home-btn home-btn-ghost" id="btn-gira" href="https://bit.ly/m/lagiraaccionfutbolbuenosairescup2026" target="_blank" rel="noopener" aria-label="Ver información sobre Gira Buenos Aires Cup 2026" style="display:none;text-decoration:none">
-        <span class="home-btn-icon">✈️</span>
-        <span>Gira Buenos Aires Cup 2026</span>
-      </a>
-      <a class="home-btn home-btn-ghost" id="btn-charla" href="https://bit.ly/charlaspodcastaccionfutbolpro" target="_blank" rel="noopener" aria-label="Escuchar charla y podcast Tiempo Extra de Acción Fútbol" style="display:none;text-decoration:none">
-        <span class="home-btn-icon">🎙️</span>
-        <span>Charla y Podcast Tiempo Extra - Acción Fútbol</span>
-      </a>
-      <a class="home-btn home-btn-ghost" id="btn-captacion" href="https://bit.ly/forminscripcionpruebacaptacionclubesafpro" target="_blank" rel="noopener" aria-label="Inscripción a prueba de captación de clubes" style="display:none;text-decoration:none">
-        <span class="home-btn-icon">🏟️</span>
-        <span>Prueba Captación Clubes</span>
-      </a>
-      <button class="home-btn home-btn-ghost" id="btn-nutricion" onclick="toggleNutricion()" aria-label="Atención nutricional personalizada" style="display:none">
-        <span class="home-btn-icon">🥗</span>
-        <span>Atención Nutricional Personalizada</span>
-      </button>
-      <div id="nutricion-sub" class="nutricion-sub" style="display:none">
-        <a class="home-btn home-btn-ghost nutricion-opt" href="https://forms.gle/2wTQzM1oqUAw7rUW7" target="_blank" rel="noopener" style="text-decoration:none">
-          <span class="home-btn-icon">📋</span>
-          <span>Formulario Atención Nutricional</span>
-        </a>
-        <button class="home-btn home-btn-ghost nutricion-opt" id="btn-informe-nutri" onclick="abrirInformeNutricional()">
-          <span class="home-btn-icon">📊</span>
-          <span>Tu Informe Nutricional</span>
-        </button>
+    <h1 class="home-title">Bienvenidos a <em>Acción Fútbol</em></h1>
+    <p class="home-subtitle">Consulta fichas, partidos, planificaciones y más</p>
+  </div>
+  <div class="home-grid-wrap">
+
+    <!-- JUGADOR -->
+    <div class="home-category">
+      <div class="home-cat-label">Jugador</div>
+      <div class="home-cards">
+        <div class="home-card home-card-primary" id="btn-ficha">
+          <div class="home-card-icon pink"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/></svg></div>
+          <div class="home-card-name">Ficha Jugador</div>
+          <div class="home-card-desc">Asistencia, evaluaciones y datos</div>
+        </div>
+        <div class="home-card" id="btn-partidos" style="display:none">
+          <div class="home-card-icon green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#27c281" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10M12 2a15 15 0 0 0-4 10 15 15 0 0 0 4 10M2 12h20"/></svg></div>
+          <div class="home-card-name">Detalles de Partidos</div>
+          <div class="home-card-desc">Minutaje y estadísticas</div>
+        </div>
       </div>
     </div>
+
+    <!-- ENTRENAMIENTO -->
+    <div class="home-category">
+      <div class="home-cat-label">Entrenamiento</div>
+      <div class="home-cards">
+        <div class="home-card home-card-primary" id="btn-planificaciones" style="display:none">
+          <div class="home-card-icon pink"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>
+          <div class="home-card-name">Planificación</div>
+          <div class="home-card-desc">Planes de entrenamiento</div>
+        </div>
+        <div class="home-card" id="btn-calendario" style="display:none">
+          <div class="home-card-icon amber"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffb020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></div>
+          <div class="home-card-name">Calendario Seniors</div>
+          <div class="home-card-desc">Horarios de entrenamiento</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MULTIMEDIA -->
+    <div class="home-category">
+      <div class="home-cat-label">Multimedia</div>
+      <div class="home-cards">
+        <div class="home-card home-card-primary" id="btn-fotos">
+          <div class="home-card-icon pink"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div>
+          <div class="home-card-name">Fotos y Videos</div>
+          <div class="home-card-desc">Entrenamientos y partidos</div>
+        </div>
+        <a class="home-card" id="btn-charla" href="https://bit.ly/charlaspodcastaccionfutbolpro" target="_blank" rel="noopener" style="display:none;text-decoration:none;color:inherit">
+          <div class="home-card-icon green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#27c281" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></div>
+          <div class="home-card-name">Podcast</div>
+          <div class="home-card-desc">Tiempo Extra de Acción Fútbol</div>
+        </a>
+        <a class="home-card" id="btn-ig-senior" href="https://www.instagram.com/accionfutbolsenior?igsh=MThkMTVnaDRrdm51cA==" target="_blank" rel="noopener" style="display:none;text-decoration:none;color:inherit">
+          <div class="home-card-icon amber"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffb020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="#ffb020"/></svg></div>
+          <div class="home-card-name">Instagram Senior</div>
+          <div class="home-card-desc">Acción Fútbol Senior</div>
+        </a>
+      </div>
+    </div>
+
+    <!-- GESTIÓN -->
+    <div class="home-category">
+      <div class="home-cat-label">Gestión</div>
+      <div class="home-cards">
+        <div class="home-card home-card-primary" id="btn-indumentaria">
+          <div class="home-card-icon pink"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46L16 2 12 5 8 2 3.62 3.46a2 2 0 0 0-1.34 1.44l-.95 4.74a1 1 0 0 0 .7 1.15L6 12v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8l3.97-1.21a1 1 0 0 0 .7-1.15l-.95-4.74a2 2 0 0 0-1.34-1.44z"/></svg></div>
+          <div class="home-card-name">Indumentaria</div>
+          <div class="home-card-desc">Solicitar uniforme</div>
+        </div>
+        <a class="home-card" id="btn-captacion" href="https://bit.ly/forminscripcionpruebacaptacionclubesafpro" target="_blank" rel="noopener" style="display:none;text-decoration:none;color:inherit">
+          <div class="home-card-icon green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#27c281" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+          <div class="home-card-name">Captación Clubes</div>
+          <div class="home-card-desc">Inscripción a pruebas</div>
+        </a>
+        <div class="home-card" id="btn-nutricion" style="display:none">
+          <div class="home-card-icon amber"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffb020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg></div>
+          <div class="home-card-name">Nutrición</div>
+          <div class="home-card-desc">Atención personalizada</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Sub-menú nutrición (se muestra al hacer click en Nutrición) -->
+  <div id="nutricion-sub" class="nutricion-sub" style="display:none;max-width:720px;margin:0 auto;padding:0 20px">
+    <a class="home-btn home-btn-ghost nutricion-opt" href="https://forms.gle/2wTQzM1oqUAw7rUW7" target="_blank" rel="noopener" style="text-decoration:none">
+      <span class="home-btn-icon">📋</span>
+      <span>Formulario Atención Nutricional</span>
+    </a>
+    <button class="home-btn home-btn-ghost nutricion-opt" id="btn-informe-nutri" onclick="abrirInformeNutricional()">
+      <span class="home-btn-icon">📊</span>
+      <span>Tu Informe Nutricional</span>
+    </button>
   </div>
 </div>
+
+<!-- ══ BOTTOM NAV (apoderado) ══ -->
+<nav class="bnav-apo" id="bnav-apo">
+  <div class="bnav-apo-inner">
+    <button class="bnav-apo-tab active" id="bna-inicio">
+      <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span>Inicio</span>
+    </button>
+    <button class="bnav-apo-tab" id="bna-ficha">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+      <span>Ficha</span>
+    </button>
+    <button class="bnav-apo-tab" id="bna-partidos">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10M12 2a15 15 0 0 0-4 10 15 15 0 0 0 4 10M2 12h20"/></svg>
+      <span>Partidos</span>
+    </button>
+    <button class="bnav-apo-tab" id="bna-fotos">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+      <span>Fotos</span>
+    </button>
+    <button class="bnav-apo-tab" id="bna-salir">
+      <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      <span>Salir</span>
+    </button>
+  </div>
+</nav>
 
 <!-- ══ INFORME NUTRICIONAL VIEW ══ -->
 <div id="view-nutricion" style="display:none">
@@ -1099,14 +1222,6 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
       <button class="btn btn-primary" id="pdf">⤓ Descargar PDF</button>
       <button class="btn btn-ghost" id="clear">← Nueva búsqueda</button>
     </div>
-    <a class="gira-btn" href="https://bit.ly/m/lagiraaccionfutbolbuenosairescup2026" target="_blank" rel="noopener">
-      <div class="gira-btn-icon">✈️</div>
-      <div class="gira-btn-text">
-        <div class="gira-btn-title">Gira Acción Fútbol</div>
-        <div class="gira-btn-sub">Buenos Aires Cup 2026 — Ver info y formulario</div>
-      </div>
-      <div class="gira-btn-arrow">→</div>
-    </a>
   </div>
 
   <div class="empty" id="empty">
@@ -1459,12 +1574,14 @@ function showHome(){
   $('view-home').style.display='flex';
   $('view-ficha').style.display='none';
   try{ ajustarMenuSegmento(); }catch(e){}
+  bnavSetActive('bna-inicio');
 }
 function showFicha(){
   $('view-home').style.display='none';
   $('view-ficha').style.display='block';
   window.scrollTo({top:0});
   setTimeout(()=>{ if(!$('q').disabled) $('q').focus(); }, 150);
+  bnavSetActive('bna-ficha');
 }
 function showToast(msg){
   const t=$('toast');
@@ -1482,6 +1599,7 @@ async function showFotos(){
   $('view-fotos').style.display='block';
   $('fotosLogo').src=LOGO;
   window.scrollTo({top:0});
+  bnavSetActive('bna-fotos');
   if(typeof esAdmin==='function' && esAdmin()){
     $('fotos-admin-filter').style.display='block';
     cargarFotosAdmin($('fotos-sede').value, $('fotos-cat').value);
@@ -1587,8 +1705,8 @@ function jugadoresAsociados(){
 function ajustarMenuSegmento(){
   const sr = (typeof segmentoActual==='function' && segmentoActual()==='SENIORS');
   const show=(id,on)=>{ const el=$(id); if(el) el.style.display = on ? '' : 'none'; };
-  ['btn-calendario','btn-ig-senior'].forEach(id=>show(id, sr));   // solo en segmento SENIORS
-  ['btn-partidos','btn-planificaciones','btn-gira','btn-charla','btn-captacion','btn-nutricion'].forEach(id=>show(id, !sr)); // solo fuera de SENIORS
+  ['btn-calendario','btn-ig-senior'].forEach(id=>show(id, sr));
+  ['btn-partidos','btn-planificaciones','btn-charla','btn-captacion','btn-nutricion'].forEach(id=>show(id, !sr));
 }
 function toggleNutricion(){
   var sub=document.getElementById('nutricion-sub');
@@ -1850,8 +1968,8 @@ $('lb-next')&&($('lb-next').onclick=()=>lbNav(1));
 $('lb')&&($('lb').onclick=(e)=>{ if(e.target.id==='lb') $('lb').classList.remove('show'); });
 $('btn-fotos').onclick = showFotos;
 $('fotos-ver')&&($('fotos-ver').onclick=()=>cargarFotosAdmin($('fotos-sede').value,$('fotos-cat').value));
-$('btn-fotos-inicio')&&($('btn-fotos-inicio').onclick=()=>{ $('view-fotos').style.display='none'; $('view-home').style.display='flex'; });
-$('btn-nutri-inicio')&&($('btn-nutri-inicio').onclick=()=>{ $('view-nutricion').style.display='none'; $('view-home').style.display='flex'; window.scrollTo({top:0}); });
+$('btn-fotos-inicio')&&($('btn-fotos-inicio').onclick=()=>{ $('view-fotos').style.display='none'; $('view-home').style.display='flex'; bnavSetActive('bna-inicio'); });
+$('btn-nutri-inicio')&&($('btn-nutri-inicio').onclick=()=>{ $('view-nutricion').style.display='none'; $('view-home').style.display='flex'; window.scrollTo({top:0}); bnavSetActive('bna-inicio'); });
 $('btn-indumentaria').onclick = ()=>window.open('https://forms.gle/u31QF86g4GES75Uq8', '_blank');
 
 
@@ -2530,6 +2648,7 @@ function showPlan(){
 function hidePlan(){
   $('view-plan').style.display='none';
   $('view-home').style.display='flex';
+  bnavSetActive('bna-inicio');
 }
 $('btn-plan-inicio').onclick = hidePlan;
 
@@ -2973,6 +3092,7 @@ fbAuth.onAuthStateChanged(async user => {
     await load();
     loadingStep(75,'Casi listo');
     try{ ajustarMenuSegmento(); }catch(e){}
+    bnavShow(true);
     if(isAdmin){
       $('hint').innerHTML=`<b>ADMIN</b> · ${PLAYERS.length?PLAYERS.length.toLocaleString('es-CL')+' jugadores':'Sin datos'}`;
       loadingHide();
@@ -3101,6 +3221,7 @@ function showPartidos(){
   $('view-partidos').style.display='block';
   $('logoImgPart').src=LOGO;
   window.scrollTo({top:0});
+  bnavSetActive('bna-partidos');
   if(esAdmin()){
     $('admin-part-search').style.display='block';
     if(adminPartTarget){ loadPartidos(); }
@@ -3138,7 +3259,23 @@ $('btn-partidos-inicio').onclick=()=>{
   $('view-partidos').style.display='none';
   $('view-home').style.display='flex';
   if(esAdmin()){ adminPartTarget=null; $('admin-part-q')&&($('admin-part-q').value=''); }
+  bnavSetActive('bna-inicio');
 };
+
+/* ══ BOTTOM NAV (apoderado) ══ */
+function bnavSetActive(id){
+  document.querySelectorAll('.bnav-apo-tab').forEach(t=>t.classList.remove('active'));
+  var el=$(id); if(el) el.classList.add('active');
+}
+function bnavShow(show){
+  var nav=$('bnav-apo'); if(nav) nav.classList.toggle('show', !!show);
+}
+if($('bna-inicio')) $('bna-inicio').onclick=function(){ showHome(); bnavSetActive('bna-inicio'); };
+if($('bna-ficha')) $('bna-ficha').onclick=function(){ showFicha(); bnavSetActive('bna-ficha'); };
+if($('bna-partidos')) $('bna-partidos').onclick=function(){ showPartidos(); bnavSetActive('bna-partidos'); };
+if($('bna-fotos')) $('bna-fotos').onclick=function(){ showFotos(); bnavSetActive('bna-fotos'); };
+if($('bna-salir')) $('bna-salir').onclick=function(){ firebase.auth().signOut().then(()=>location.reload()); };
+if($('btn-nutricion')) $('btn-nutricion').onclick=toggleNutricion;
 
 function badgeEstado(e){
   const v=(e||'').toUpperCase();
