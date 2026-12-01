@@ -1253,10 +1253,15 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
   </div>
   <main style="max-width:720px;margin:0 auto;padding:20px 16px 80px">
     <div id="res-admin-filter" style="display:none;margin-bottom:16px">
-      <p class="search-hint" style="margin-bottom:8px">Modo admin · selecciona la categoría a consultar.</p>
-      <select id="res-filtro-cat" style="width:100%;padding:14px 16px;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;font-size:15px;font-family:inherit;appearance:auto;cursor:pointer">
-        <option value="">— Selecciona categoría —</option>
-      </select>
+      <p class="search-hint" style="margin-bottom:8px">Modo admin · filtra por sede, categoría y mes.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+        <select id="res-filtro-sede" style="width:100%;padding:14px 16px;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;font-size:14px;font-family:inherit;appearance:auto;cursor:pointer">
+          <option value="">Todas las sedes</option>
+        </select>
+        <select id="res-filtro-cat" style="width:100%;padding:14px 16px;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;font-size:14px;font-family:inherit;appearance:auto;cursor:pointer">
+          <option value="">Todas las categorías</option>
+        </select>
+      </div>
     </div>
     <div style="margin-bottom:16px">
       <select id="res-filtro-mes" style="width:100%;padding:14px 16px;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;font-size:15px;font-family:inherit;appearance:auto;cursor:pointer">
@@ -2034,7 +2039,27 @@ function showViewNutricion(){
 /* ══ RESULTADOS DEPORTIVOS ══ */
 var RESULTADOS_URL = 'https://script.google.com/macros/s/AKfycbxoV8HIAdZqWdttjT5ZRsyZ7KSiNTpnhQepU9aanr0b7CBqPrri4TXlEl0xuA3SjBWy/exec';
 var _resultadosCache = null;
-var _resultadosCacheCat = '';
+
+function _resExtraerNumero(cat){
+  var m = (cat||'').match(/(\d+)/);
+  return m ? m[1] : '';
+}
+
+function _resMatchCategoria(catData, catPlayer){
+  if(!catPlayer) return true;
+  var numData = _resExtraerNumero(catData);
+  var numPlayer = _resExtraerNumero(catPlayer);
+  return numData && numPlayer && numData === numPlayer;
+}
+
+function _resAplicarFiltros(){
+  if(!_resultadosCache) return;
+  var isAdm = typeof esAdmin==='function' && esAdmin();
+  var sede = isAdm ? $('res-filtro-sede').value : '';
+  var cat = isAdm ? $('res-filtro-cat').value : '';
+  var mes = $('res-filtro-mes').value;
+  renderResultados(_resultadosCache, sede, cat, mes);
+}
 
 async function showResultadosDeportivos(){
   $('view-home').style.display='none';
@@ -2046,70 +2071,26 @@ async function showResultadosDeportivos(){
 
   var isAdm = typeof esAdmin==='function' && esAdmin();
   $('res-filtro-mes').value='';
-  $('res-filtro-mes').onchange=function(){ renderResultados(_resultadosCache, this.value); };
+  $('res-filtro-mes').onchange=function(){ _resAplicarFiltros(); };
 
   if(isAdm){
     $('res-admin-filter').style.display='block';
-    var selCat=$('res-filtro-cat');
-    if(selCat.options.length<=1){
-      var allCats=obtenerTodasCategorias();
-      allCats.forEach(function(c){ var o=document.createElement('option'); o.value=c; o.textContent=c; selCat.appendChild(o); });
-    }
-    selCat.onchange=async function(){
-      var v=this.value;
-      if(!v){ $('res-content').innerHTML=''; $('res-stats').style.display='none'; return; }
-      _resultadosCache=null; _resultadosCacheCat='';
-      await cargarResultados(v);
-    };
-    $('res-content').innerHTML='<div style="text-align:center;padding:40px 20px;color:var(--muted)"><div style="font-size:48px;margin-bottom:14px">⚽</div><p>Selecciona una categoría para ver los resultados.</p></div>';
-    $('res-stats').style.display='none';
-    return;
+    $('res-filtro-sede').onchange=function(){ _resAplicarFiltros(); };
+    $('res-filtro-cat').onchange=function(){ _resAplicarFiltros(); };
+  } else {
+    $('res-admin-filter').style.display='none';
   }
 
-  $('res-admin-filter').style.display='none';
-  var cats = obtenerCategoriasJugador();
-  if(!cats.length){
-    $('res-content').innerHTML='<div style="text-align:center;padding:40px 20px;color:var(--muted)"><div style="font-size:48px;margin-bottom:14px">⚽</div><p>No se encontró categoría asociada a tu jugador.</p></div>';
-    $('res-stats').style.display='none';
-    return;
-  }
-
-  var cat = cats[0];
-  await cargarResultados(cat);
+  await cargarResultados();
 }
 
-function obtenerCategoriasJugador(){
-  var cats=[];
-  if(PLAYERS && PLAYERS.length){
-    var seen={};
-    PLAYERS.forEach(function(p){
-      var c=(p.cat||'').trim().toUpperCase();
-      if(c && !seen[c]){ seen[c]=1; cats.push(c); }
-    });
-  }
-  return cats;
-}
-
-function obtenerTodasCategorias(){
-  var cats=[];
-  if(PLAYERS && PLAYERS.length){
-    var seen={};
-    PLAYERS.forEach(function(p){
-      var c=(p.cat||'').trim().toUpperCase();
-      if(c && !seen[c]){ seen[c]=1; cats.push(c); }
-    });
-  }
-  cats.sort();
-  return cats;
-}
-
-async function cargarResultados(categoria){
+async function cargarResultados(){
   var cont=$('res-content');
   cont.innerHTML='<div class="loader show"><div class="spin"></div><span>Cargando resultados…</span></div>';
   $('res-stats').style.display='none';
 
-  if(_resultadosCache && _resultadosCacheCat===categoria){
-    renderResultados(_resultadosCache, $('res-filtro-mes').value);
+  if(_resultadosCache){
+    _resPostCarga();
     return;
   }
 
@@ -2122,22 +2103,58 @@ async function cargarResultados(categoria){
     var user=fbAuth.currentUser;
     if(!user) throw new Error('Sin sesión');
     var token=await user.getIdToken();
-    var url=RESULTADOS_URL+'?action=resultados&categoria='+encodeURIComponent(categoria)+'&token='+encodeURIComponent(token);
+    var url=RESULTADOS_URL+'?action=resultados&token='+encodeURIComponent(token);
     var resp=await fetch(url);
     var data=await resp.json();
     if(!data.ok) throw new Error(data.error||'Error del servidor');
     _resultadosCache=data.resultados||[];
-    _resultadosCacheCat=categoria;
-    renderResultados(_resultadosCache, '');
+    _resPostCarga();
   }catch(err){
     cont.innerHTML='<div style="text-align:center;padding:40px;color:var(--muted)"><div style="font-size:48px;margin-bottom:14px">❌</div><p>'+esc(err.message)+'</p></div>';
   }
 }
 
-function renderResultados(todos, mesFiltro){
+function _resPostCarga(){
+  var isAdm = typeof esAdmin==='function' && esAdmin();
+
+  if(isAdm){
+    var sedes={}, cats={};
+    _resultadosCache.forEach(function(r){
+      var s=(r.equipo||'').trim(); if(s) sedes[s]=1;
+      var c=(r.categoria||'').trim(); if(c) cats[c]=1;
+    });
+    var selSede=$('res-filtro-sede');
+    var selCat=$('res-filtro-cat');
+    selSede.innerHTML='<option value="">Todas las sedes</option>';
+    selCat.innerHTML='<option value="">Todas las categorías</option>';
+    Object.keys(sedes).sort().forEach(function(s){ var o=document.createElement('option'); o.value=s; o.textContent=s; selSede.appendChild(o); });
+    Object.keys(cats).sort().forEach(function(c){ var o=document.createElement('option'); o.value=c; o.textContent=c; selCat.appendChild(o); });
+    renderResultados(_resultadosCache, '', '', '');
+  } else {
+    var playerSede='', playerCat='';
+    if(PLAYERS && PLAYERS.length){
+      playerSede = (PLAYERS[0].sede||'').trim().toUpperCase();
+      playerCat = (PLAYERS[0].cat||'').trim().toUpperCase();
+    }
+    var filtrados = _resultadosCache.filter(function(r){
+      var matchSede = !playerSede || (r.equipo||'').trim().toUpperCase() === playerSede;
+      var matchCat = _resMatchCategoria(r.categoria, playerCat);
+      return matchSede && matchCat;
+    });
+    renderResultados(filtrados, '', '', '');
+  }
+}
+
+function renderResultados(todos, sedeFiltro, catFiltro, mesFiltro){
   var filtrados = todos;
+  if(sedeFiltro){
+    filtrados = filtrados.filter(function(r){ return (r.equipo||'').trim().toUpperCase()===sedeFiltro.toUpperCase(); });
+  }
+  if(catFiltro){
+    filtrados = filtrados.filter(function(r){ return (r.categoria||'').trim().toUpperCase()===catFiltro.toUpperCase(); });
+  }
   if(mesFiltro){
-    filtrados = todos.filter(function(r){ return r.mes.toUpperCase()===mesFiltro.toUpperCase(); });
+    filtrados = filtrados.filter(function(r){ return (r.mes||'').toUpperCase()===mesFiltro.toUpperCase(); });
   }
 
   var vic=0, der=0, emp=0, gf=0, gc=0;
@@ -2166,7 +2183,7 @@ function renderResultados(todos, mesFiltro){
 
   var cont=$('res-content');
   if(!filtrados.length){
-    cont.innerHTML='<div style="text-align:center;padding:40px 20px;color:var(--muted)"><div style="font-size:48px;margin-bottom:14px">📋</div><p>No hay resultados para este mes.</p></div>';
+    cont.innerHTML='<div style="text-align:center;padding:40px 20px;color:var(--muted)"><div style="font-size:48px;margin-bottom:14px">📋</div><p>No hay resultados con estos filtros.</p></div>';
     return;
   }
 
@@ -2185,6 +2202,7 @@ function renderResultados(todos, mesFiltro){
       '<div class="res-meta">'+
         '<span class="res-chip">'+esc(r.fecha||'')+'</span>'+
         '<span class="res-chip">'+esc(r.competencia||r.tipo||'')+'</span>'+
+        '<span class="res-chip">'+esc(r.categoria||'')+'</span>'+
         '<span class="res-chip">'+esc(r.equipo||'')+'</span>'+
         (r.lugar?'<span class="res-chip">📍 '+esc(r.lugar)+'</span>':'')+
       '</div>'+
