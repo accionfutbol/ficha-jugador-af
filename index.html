@@ -1085,11 +1085,6 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
           <div class="home-card-name">Indumentaria</div>
           <div class="home-card-desc">Solicitar uniforme</div>
         </div>
-        <a class="home-card" id="btn-captacion" href="https://bit.ly/forminscripcionpruebacaptacionclubesafpro" target="_blank" rel="noopener" style="display:none;text-decoration:none;color:inherit">
-          <div class="home-card-icon green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#27c281" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
-          <div class="home-card-name">Captación Clubes</div>
-          <div class="home-card-desc">Inscripción a pruebas</div>
-        </a>
         <div class="home-card" id="btn-nutricion" style="display:none">
           <div class="home-card-icon amber"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffb020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg></div>
           <div class="home-card-name">Nutrición</div>
@@ -1790,7 +1785,7 @@ function ajustarMenuSegmento(){
   const sr = (typeof segmentoActual==='function' && segmentoActual()==='SENIORS');
   const show=(id,on)=>{ const el=$(id); if(el) el.style.display = on ? '' : 'none'; };
   ['btn-calendario','btn-ig-senior'].forEach(id=>show(id, sr));
-  ['btn-partidos','btn-planificaciones','btn-charla','btn-captacion','btn-nutricion'].forEach(id=>show(id, !sr));
+  ['btn-partidos','btn-planificaciones','btn-charla','btn-nutricion'].forEach(id=>show(id, !sr));
 }
 function toggleNutricion(){
   var sub=document.getElementById('nutricion-sub');
