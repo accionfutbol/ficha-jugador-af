@@ -768,6 +768,16 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
         <span class="home-btn-icon">📖</span>
         <span>Modelo de Juego Acción Fútbol</span>
       </a>
+      <button class="home-btn home-btn-ghost" id="btn-protocolos">
+        <span class="home-btn-icon">📄</span>
+        <span>Protocolos Acción Fútbol</span>
+      </button>
+      <div id="protocolos-sub" style="display:none;flex-direction:column;gap:8px;padding:0 12px;margin-top:-4px;margin-bottom:8px">
+        <a class="home-btn home-btn-ghost" href="https://drive.google.com/file/d/1-RU_6xPh3AneFK-2lEdXgRhA43vh4x1u/view" target="_blank" rel="noopener" style="text-decoration:none;font-size:13px;padding:14px 18px;border-left:3px solid var(--pink);margin-left:8px">
+          <span class="home-btn-icon">⚽</span>
+          <span>Protocolo Partidos Amistosos</span>
+        </a>
+      </div>
       <button class="home-btn home-btn-ghost" id="btn-fotos">
         <span class="home-btn-icon">📷</span>
         <span>Fotos y Videos</span>
@@ -1146,6 +1156,7 @@ function showToast(msg){
 $('btn-ficha').onclick = showFicha;
 $('btn-inicio').onclick = showHome;
 $('btn-planificaciones').onclick = showPlan;
+if($('btn-protocolos')) $('btn-protocolos').onclick = function(){ var s=document.getElementById('protocolos-sub'); if(s) s.style.display=s.style.display==='none'?'flex':'none'; };
 $('btn-fotos').onclick = ()=>showToast('Fotos y Videos — próximamente disponible');
 $('btn-indumentaria').onclick = ()=>window.open('https://forms.gle/u31QF86g4GES75Uq8', '_blank');
 

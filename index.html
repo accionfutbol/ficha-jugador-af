@@ -1035,6 +1035,11 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
           <div class="home-card-name">Modelo de Juego</div>
           <div class="home-card-desc">Modelo de juego Acción Fútbol</div>
         </a>
+        <div class="home-card" id="btn-protocolos">
+          <div class="home-card-icon green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#27c281" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></div>
+          <div class="home-card-name">Protocolos</div>
+          <div class="home-card-desc">Protocolos Acción Fútbol</div>
+        </div>
         <div class="home-card" id="btn-calendario" style="display:none">
           <div class="home-card-icon amber"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffb020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></div>
           <div class="home-card-name">Calendario Seniors</div>
@@ -1099,6 +1104,14 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
       </div>
     </div>
 
+  </div>
+
+  <!-- Sub-menú protocolos (se muestra al hacer click en Protocolos) -->
+  <div id="protocolos-sub" class="nutricion-sub" style="display:none;max-width:720px;margin:0 auto;padding:0 20px">
+    <a class="home-btn home-btn-ghost nutricion-opt" href="https://drive.google.com/file/d/1-RU_6xPh3AneFK-2lEdXgRhA43vh4x1u/view" target="_blank" rel="noopener" style="text-decoration:none">
+      <span class="home-btn-icon">⚽</span>
+      <span>Protocolo Partidos Amistosos</span>
+    </a>
   </div>
 
   <!-- Sub-menú nutrición (se muestra al hacer click en Nutrición) -->
@@ -1783,6 +1796,11 @@ function ajustarMenuSegmento(){
 }
 function toggleNutricion(){
   var sub=document.getElementById('nutricion-sub');
+  if(!sub) return;
+  sub.style.display = sub.style.display==='none' ? 'flex' : 'none';
+}
+function toggleProtocolos(){
+  var sub=document.getElementById('protocolos-sub');
   if(!sub) return;
   sub.style.display = sub.style.display==='none' ? 'flex' : 'none';
 }
@@ -3349,6 +3367,7 @@ if($('bna-partidos')) $('bna-partidos').onclick=function(){ showPartidos(); bnav
 if($('bna-fotos')) $('bna-fotos').onclick=function(){ showFotos(); bnavSetActive('bna-fotos'); };
 if($('bna-salir')) $('bna-salir').onclick=function(){ firebase.auth().signOut().then(()=>location.reload()); };
 if($('btn-nutricion')) $('btn-nutricion').onclick=toggleNutricion;
+if($('btn-protocolos')) $('btn-protocolos').onclick=toggleProtocolos;
 
 if($('btn-soccer-camp')) $('btn-soccer-camp').onclick=function(){
   if(typeof esAdmin==='function' && esAdmin()){
