@@ -1645,6 +1645,29 @@ async function fetchFotos(idToken,sede,cat){
     return {fotos:data.fotos||[]};
   }catch(e){ return {error:'conexión'}; }
 }
+async function fetchCompetencia(idToken,sede,cat){
+  try{
+    const q=API_FOTOS+'?action=competencia&sede='+encodeURIComponent(sede)+'&cat='+encodeURIComponent(cat)+'&idToken='+encodeURIComponent(idToken);
+    const res=await fetch(q); const data=await res.json();
+    return data.videos||[];
+  }catch(e){ return []; }
+}
+function renderCompetencia(videos){
+  if(!videos.length) return '';
+  let h='<div class="foto-mesh">🎥 Videos de Partidos</div><div class="foto-grid">';
+  videos.forEach(v=>{
+    const meta=[v.rival,v.resultado,v.torneo,v.categoria,v.sede].filter(Boolean).join(' · ');
+    const title=[v.rival||'Partido',v.fecha,v.torneo].filter(Boolean).join(' · ');
+    h+='<a class="foto-card" href="'+esc(v.url)+'" target="_blank" rel="noopener">'+
+       '<div class="foto-ic">🎥</div>'+
+       '<div class="foto-info"><div class="foto-conc">'+esc(v.rival||v.concepto||'Partido')+'</div>'+
+       '<div class="foto-meta">'+esc(meta)+'</div>'+
+       (v.fecha?'<div class="foto-meta" style="font-size:11px;opacity:.7">'+esc(v.fecha)+'</div>':'')+
+       '</div><div class="foto-go">Ver ▸</div></a>';
+  });
+  h+='</div>';
+  return h;
+}
 async function cargarFotosAdmin(sede,cat){
   const u=fbAuth.currentUser; if(!u) return;
   fotosLoading();
@@ -1661,6 +1684,8 @@ async function cargarFotosAdmin(sede,cat){
       if(dv.videos && dv.videos.length) videosHTML=renderSrVideos(dv.videos);
     }catch(e){}
   }
+  const compVids=await fetchCompetencia(idToken,sede||'',cat||'');
+  videosHTML+=renderCompetencia(compVids);
   renderFotos(r.fotos, videosHTML);
 }
 async function cargarFotosApoderado(){
@@ -1670,17 +1695,30 @@ async function cargarFotosApoderado(){
   const idToken=await u.getIdToken();
   const isSenior=(segmentoActual()==='SENIORS');
   let uniq=[];
-  if(!isSenior){   // los Seniors NO ven álbumes de otras categorías (PRO/SUB), solo sus entrenamientos
+  let compVids=[];
+  if(!isSenior){
     const seen={}, combos=[];
     (PLAYERS||[]).forEach(p=>{ const k=(p.sede||'')+'|'+(p.cat||''); if((p.sede||p.cat)&&!seen[k]){ seen[k]=1; combos.push({sede:p.sede||'',cat:p.cat||''}); } });
     let albums=[];
-    if(!combos.length){ const r=await fetchFotos(idToken,'',''); albums=r.fotos||[]; }
-    else { for(const c of combos){ const r=await fetchFotos(idToken,c.sede,c.cat); albums=albums.concat(r.fotos||[]); } }
+    if(!combos.length){
+      const r=await fetchFotos(idToken,'','');
+      albums=r.fotos||[];
+      compVids=await fetchCompetencia(idToken,'','');
+    } else {
+      for(const c of combos){
+        const r=await fetchFotos(idToken,c.sede,c.cat);
+        albums=albums.concat(r.fotos||[]);
+        const cv=await fetchCompetencia(idToken,c.sede,c.cat);
+        compVids=compVids.concat(cv);
+      }
+    }
     const dd={};
     albums.forEach(a=>{ const k=(a.link||'')+'|'+(a.categoria||''); if(!dd[k]){ dd[k]=1; uniq.push(a); } });
+    const ddv={};
+    compVids=compVids.filter(v=>{ const k=v.url; if(ddv[k]) return false; ddv[k]=1; return true; });
   }
   let videosHTML='';
-  if(segmentoActual()==='SENIORS'){
+  if(isSenior){
     try{
       let turnos=[];
       const jug=jugadoresAsociados(); const nombre=jug.length?jug[0].nombre:'';
@@ -1688,9 +1726,11 @@ async function cargarFotosApoderado(){
       const rv=await fetch(API_FOTOS+'?action=srvideos&idToken='+encodeURIComponent(idToken));
       const dv=await rv.json();
       let vids=dv.videos||[];
-      if(turnos.length) vids=vids.filter(v=>turnos.includes(String(v.turno).toUpperCase()));  // solo el turno del jugador
+      if(turnos.length) vids=vids.filter(v=>turnos.includes(String(v.turno).toUpperCase()));
       if(vids.length) videosHTML=renderSrVideos(vids);
     }catch(e){}
+  } else {
+    videosHTML=renderCompetencia(compVids);
   }
   renderFotos(uniq, videosHTML);
 }
