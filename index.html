@@ -1252,6 +1252,12 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
     </div>
   </div>
   <main style="max-width:720px;margin:0 auto;padding:20px 16px 80px">
+    <div id="res-admin-filter" style="display:none;margin-bottom:16px">
+      <p class="search-hint" style="margin-bottom:8px">Modo admin · selecciona la categoría a consultar.</p>
+      <select id="res-filtro-cat" style="width:100%;padding:14px 16px;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;font-size:15px;font-family:inherit;appearance:auto;cursor:pointer">
+        <option value="">— Selecciona categoría —</option>
+      </select>
+    </div>
     <div style="margin-bottom:16px">
       <select id="res-filtro-mes" style="width:100%;padding:14px 16px;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;font-size:15px;font-family:inherit;appearance:auto;cursor:pointer">
         <option value="">Todos los meses</option>
@@ -2038,6 +2044,29 @@ async function showResultadosDeportivos(){
   bnavSetActive('bna-inicio');
   $('btn-res-inicio').onclick=function(){ $('view-resultados').style.display='none'; $('view-home').style.display='flex'; window.scrollTo({top:0}); bnavSetActive('bna-inicio'); };
 
+  var isAdm = typeof esAdmin==='function' && esAdmin();
+  $('res-filtro-mes').value='';
+  $('res-filtro-mes').onchange=function(){ renderResultados(_resultadosCache, this.value); };
+
+  if(isAdm){
+    $('res-admin-filter').style.display='block';
+    var selCat=$('res-filtro-cat');
+    if(selCat.options.length<=1){
+      var allCats=obtenerTodasCategorias();
+      allCats.forEach(function(c){ var o=document.createElement('option'); o.value=c; o.textContent=c; selCat.appendChild(o); });
+    }
+    selCat.onchange=async function(){
+      var v=this.value;
+      if(!v){ $('res-content').innerHTML=''; $('res-stats').style.display='none'; return; }
+      _resultadosCache=null; _resultadosCacheCat='';
+      await cargarResultados(v);
+    };
+    $('res-content').innerHTML='<div style="text-align:center;padding:40px 20px;color:var(--muted)"><div style="font-size:48px;margin-bottom:14px">⚽</div><p>Selecciona una categoría para ver los resultados.</p></div>';
+    $('res-stats').style.display='none';
+    return;
+  }
+
+  $('res-admin-filter').style.display='none';
   var cats = obtenerCategoriasJugador();
   if(!cats.length){
     $('res-content').innerHTML='<div style="text-align:center;padding:40px 20px;color:var(--muted)"><div style="font-size:48px;margin-bottom:14px">⚽</div><p>No se encontró categoría asociada a tu jugador.</p></div>';
@@ -2046,8 +2075,6 @@ async function showResultadosDeportivos(){
   }
 
   var cat = cats[0];
-  $('res-filtro-mes').value='';
-  $('res-filtro-mes').onchange=function(){ renderResultados(_resultadosCache, this.value); };
   await cargarResultados(cat);
 }
 
@@ -2060,6 +2087,19 @@ function obtenerCategoriasJugador(){
       if(c && !seen[c]){ seen[c]=1; cats.push(c); }
     });
   }
+  return cats;
+}
+
+function obtenerTodasCategorias(){
+  var cats=[];
+  if(PLAYERS && PLAYERS.length){
+    var seen={};
+    PLAYERS.forEach(function(p){
+      var c=(p.cat||'').trim().toUpperCase();
+      if(c && !seen[c]){ seen[c]=1; cats.push(c); }
+    });
+  }
+  cats.sort();
   return cats;
 }
 
