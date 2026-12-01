@@ -1645,13 +1645,8 @@ async function showFotos(){
   $('fotosLogo').src=LOGO;
   window.scrollTo({top:0});
   bnavSetActive('bna-fotos');
-  if(typeof esAdmin==='function' && esAdmin()){
-    $('fotos-admin-filter').style.display='block';
-    cargarFotosAdmin($('fotos-sede').value, $('fotos-cat').value);
-  } else {
-    $('fotos-admin-filter').style.display='none';
-    mostrarMenuFotos();
-  }
+  $('fotos-admin-filter').style.display='none';
+  mostrarMenuFotos();
 }
 function mostrarMenuFotos(){
   const el=$('fotos-result');
@@ -1664,14 +1659,31 @@ function mostrarMenuFotos(){
   $('btn-grabaciones').onclick=()=>cargarGrabaciones();
   $('btn-fotografias').onclick=()=>cargarFotografias();
 }
+var _fotosSubSeccion='';
 async function cargarGrabaciones(){
+  _fotosSubSeccion='grabaciones';
   const el=$('fotos-result'); fotosLoading();
   const u=fbAuth.currentUser;
   if(!u){ el.innerHTML='<div class="partidos-empty"><p>Inicia sesión.</p></div>'; return; }
   const idToken=await u.getIdToken();
+  const isAdm=typeof esAdmin==='function'&&esAdmin();
   const isSenior=(segmentoActual()==='SENIORS');
+  const sede=isAdm?($('fotos-sede')?$('fotos-sede').value:''):'';
+  const cat=isAdm?($('fotos-cat')?$('fotos-cat').value:''):'';
   let videosHTML='';
-  if(isSenior){
+  if(isAdm){
+    if($('fotos-admin-filter')) $('fotos-admin-filter').style.display='block';
+    const esSeniorCat=!cat||(cat.toUpperCase().indexOf('SENIOR')>=0)||cat.toUpperCase()==='AM'||cat.toUpperCase()==='PM';
+    if(esSeniorCat){
+      try{
+        const rv=await fetch(API_FOTOS+'?action=srvideos&idToken='+encodeURIComponent(idToken));
+        const dv=await rv.json();
+        if(dv.videos&&dv.videos.length) videosHTML=renderSrVideos(dv.videos);
+      }catch(e){}
+    }
+    const compVids=await fetchCompetencia(idToken,sede,cat);
+    videosHTML+=renderCompetencia(compVids);
+  } else if(isSenior){
     try{
       let turnos=[];
       const jug=jugadoresAsociados(); const nombre=jug.length?jug[0].nombre:'';
@@ -1701,16 +1713,23 @@ async function cargarGrabaciones(){
   const backBtn='<button id="foto-volver" class="foto-back">← Volver</button>';
   el.innerHTML=backBtn+(videosHTML||'<div class="partidos-empty"><div style="font-size:48px;margin-bottom:14px">🎥</div><p>Aún no hay grabaciones disponibles.</p></div>');
   el.querySelectorAll('.foto-card[data-link]').forEach(b=>{ b.onclick=()=>abrirAlbum(b.dataset.link, b.dataset.title); });
-  const bv=$('foto-volver'); if(bv) bv.onclick=()=>mostrarMenuFotos();
+  const bv=$('foto-volver'); if(bv) bv.onclick=()=>{ if($('fotos-admin-filter')) $('fotos-admin-filter').style.display='none'; mostrarMenuFotos(); };
 }
 async function cargarFotografias(){
+  _fotosSubSeccion='fotografias';
   const el=$('fotos-result'); fotosLoading();
   const u=fbAuth.currentUser;
   if(!u){ el.innerHTML='<div class="partidos-empty"><p>Inicia sesión.</p></div>'; return; }
   const idToken=await u.getIdToken();
-  const isSenior=(segmentoActual()==='SENIORS');
+  const isAdm=typeof esAdmin==='function'&&esAdmin();
+  const sede=isAdm?($('fotos-sede')?$('fotos-sede').value:''):'';
+  const cat=isAdm?($('fotos-cat')?$('fotos-cat').value:''):'';
   let uniq=[];
-  if(!isSenior){
+  if(isAdm){
+    if($('fotos-admin-filter')) $('fotos-admin-filter').style.display='block';
+    const r=await fetchFotos(idToken,sede,cat);
+    uniq=r.fotos||[];
+  } else {
     const seen={}, combos=[];
     (PLAYERS||[]).forEach(p=>{ const k=(p.sede||'')+'|'+(p.cat||''); if((p.sede||p.cat)&&!seen[k]){ seen[k]=1; combos.push({sede:p.sede||'',cat:p.cat||''}); } });
     let albums=[];
@@ -1729,7 +1748,7 @@ async function cargarFotografias(){
   const backBtn='<button id="foto-volver" class="foto-back">← Volver</button>';
   if(!uniq.length){
     el.innerHTML=backBtn+'<div class="partidos-empty"><div style="font-size:48px;margin-bottom:14px">📷</div><p>Aún no hay fotografías disponibles.</p></div>';
-    const bv=$('foto-volver'); if(bv) bv.onclick=()=>mostrarMenuFotos();
+    const bv=$('foto-volver'); if(bv) bv.onclick=()=>{ if($('fotos-admin-filter')) $('fotos-admin-filter').style.display='none'; mostrarMenuFotos(); };
     return;
   }
   const grupos={};
@@ -1749,7 +1768,7 @@ async function cargarFotografias(){
   });
   el.innerHTML=backBtn+h;
   el.querySelectorAll('.foto-card[data-link]').forEach(b=>{ b.onclick=()=>abrirAlbum(b.dataset.link, b.dataset.title); });
-  const bv=$('foto-volver'); if(bv) bv.onclick=()=>mostrarMenuFotos();
+  const bv=$('foto-volver'); if(bv) bv.onclick=()=>{ if($('fotos-admin-filter')) $('fotos-admin-filter').style.display='none'; mostrarMenuFotos(); };
 }
 function fotosLoading(){ $('fotos-result').innerHTML='<div class="loader show"><div class="spin"></div><span>Cargando álbumes…</span></div>'; }
 async function fetchFotos(idToken,sede,cat){
@@ -2180,7 +2199,7 @@ $('lb-prev')&&($('lb-prev').onclick=()=>lbNav(-1));
 $('lb-next')&&($('lb-next').onclick=()=>lbNav(1));
 $('lb')&&($('lb').onclick=(e)=>{ if(e.target.id==='lb') $('lb').classList.remove('show'); });
 $('btn-fotos').onclick = showFotos;
-$('fotos-ver')&&($('fotos-ver').onclick=()=>cargarFotosAdmin($('fotos-sede').value,$('fotos-cat').value));
+$('fotos-ver')&&($('fotos-ver').onclick=()=>{ if(typeof _fotosSubSeccion!=='undefined'&&_fotosSubSeccion==='grabaciones') cargarGrabaciones(); else cargarFotografias(); });
 $('btn-fotos-inicio')&&($('btn-fotos-inicio').onclick=()=>{ $('view-fotos').style.display='none'; $('view-home').style.display='flex'; bnavSetActive('bna-inicio'); });
 $('btn-nutri-inicio')&&($('btn-nutri-inicio').onclick=()=>{ $('view-nutricion').style.display='none'; $('view-home').style.display='flex'; window.scrollTo({top:0}); bnavSetActive('bna-inicio'); });
 $('btn-indumentaria').onclick = ()=>window.open('https://forms.gle/u31QF86g4GES75Uq8', '_blank');
