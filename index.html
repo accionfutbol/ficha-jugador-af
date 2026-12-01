@@ -1668,10 +1668,10 @@ function renderCompetencia(videos){
   let h='<div class="foto-mesh">🎥 Videos de Partidos</div><div class="foto-grid">';
   videos.forEach(v=>{
     const meta=[v.rival,v.resultado,v.torneo,v.categoria,v.sede].filter(Boolean).join(' · ');
-    const title=[v.rival||'Partido',v.fecha,v.torneo].filter(Boolean).join(' · ');
+    const title=[v.actividad||v.rival||'Partido',v.fecha,v.torneo].filter(Boolean).join(' · ');
     h+='<a class="foto-card" href="'+esc(v.url)+'" target="_blank" rel="noopener">'+
        '<div class="foto-ic">🎥</div>'+
-       '<div class="foto-info"><div class="foto-conc">'+esc(v.rival||v.concepto||'Partido')+'</div>'+
+       '<div class="foto-info"><div class="foto-conc">'+esc(v.actividad||v.rival||v.concepto||'Partido')+'</div>'+
        '<div class="foto-meta">'+esc(meta)+'</div>'+
        (v.fecha?'<div class="foto-meta" style="font-size:11px;opacity:.7">'+esc(v.fecha)+'</div>':'')+
        '</div><div class="foto-go">Ver ▸</div></a>';
