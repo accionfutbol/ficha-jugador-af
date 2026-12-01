@@ -1047,13 +1047,6 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
         </div>
       </div>
     </div>
-    <div id="protocolos-sub" class="nutricion-sub" style="display:none;max-width:720px;margin:0 auto;padding:0 20px">
-      <a class="home-btn home-btn-ghost nutricion-opt" href="https://drive.google.com/file/d/1-RU_6xPh3AneFK-2lEdXgRhA43vh4x1u/view" target="_blank" rel="noopener" style="text-decoration:none">
-        <span class="home-btn-icon">⚽</span>
-        <span>Protocolo Partidos Amistosos</span>
-      </a>
-    </div>
-
     <!-- MULTIMEDIA -->
     <div class="home-category">
       <div class="home-cat-label">Multimedia</div>
@@ -1107,17 +1100,6 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
 
   </div>
 
-  <!-- Sub-menú nutrición (se muestra al hacer click en Nutrición) -->
-  <div id="nutricion-sub" class="nutricion-sub" style="display:none;max-width:720px;margin:0 auto;padding:0 20px">
-    <a class="home-btn home-btn-ghost nutricion-opt" href="https://forms.gle/2wTQzM1oqUAw7rUW7" target="_blank" rel="noopener" style="text-decoration:none">
-      <span class="home-btn-icon">📋</span>
-      <span>Formulario Atención Nutricional</span>
-    </a>
-    <button class="home-btn home-btn-ghost nutricion-opt" id="btn-informe-nutri" onclick="abrirInformeNutricional()">
-      <span class="home-btn-icon">📊</span>
-      <span>Tu Informe Nutricional</span>
-    </button>
-  </div>
 
   <!-- Sub-menú Soccer Camp admin (muestra los 3 formularios) -->
   <div id="camp-sub" style="display:none;flex-direction:column;gap:8px;max-width:720px;margin:0 auto;padding:0 20px">
@@ -1184,6 +1166,30 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
   <footer>
     <strong>Acción Fútbol</strong> · Informe Nutricional · Temporada 2026
   </footer>
+</div>
+
+<!-- ══ PROTOCOLOS VIEW ══ -->
+<div id="view-protocolos" style="display:none">
+  <div class="hero-wrap">
+    <nav>
+      <div class="logo-wrap">
+        <img class="logo-img" id="logoImgProto" alt="Acción Fútbol">
+        <div class="brand"><b>Acción Fútbol</b><span>Protocolos</span></div>
+      </div>
+      <a class="back-link" id="btn-proto-inicio">← Inicio</a>
+    </nav>
+    <div class="hero-content">
+      <div class="eyebrow">Documentos</div>
+      <h1>Protocolos<br><em>Acción Fútbol</em></h1>
+      <p class="subtitle">Protocolos oficiales de la academia.</p>
+    </div>
+  </div>
+  <main style="max-width:600px;margin:0 auto;padding:20px 16px">
+    <a class="home-btn home-btn-ghost" href="https://drive.google.com/file/d/1-RU_6xPh3AneFK-2lEdXgRhA43vh4x1u/view" target="_blank" rel="noopener" style="text-decoration:none;font-size:15px;padding:18px 20px;font-weight:600">
+      <span class="home-btn-icon">⚽</span>
+      <span>Protocolo Partidos Amistosos</span>
+    </a>
+  </main>
 </div>
 
 <!-- ══ FICHA VIEW ══ -->
@@ -1644,8 +1650,106 @@ async function showFotos(){
     cargarFotosAdmin($('fotos-sede').value, $('fotos-cat').value);
   } else {
     $('fotos-admin-filter').style.display='none';
-    cargarFotosApoderado();
+    mostrarMenuFotos();
   }
+}
+function mostrarMenuFotos(){
+  const el=$('fotos-result');
+  el.innerHTML='<div style="display:flex;flex-direction:column;gap:14px;max-width:400px;margin:30px auto;padding:0 16px">'+
+    '<button class="home-btn home-btn-ghost" id="btn-grabaciones" style="font-size:15px;padding:18px 20px;font-weight:700">'+
+      '<span class="home-btn-icon">🎥</span><span>GRABACIONES</span></button>'+
+    '<button class="home-btn home-btn-ghost" id="btn-fotografias" style="font-size:15px;padding:18px 20px;font-weight:700">'+
+      '<span class="home-btn-icon">📷</span><span>FOTOGRAFÍAS</span></button>'+
+  '</div>';
+  $('btn-grabaciones').onclick=()=>cargarGrabaciones();
+  $('btn-fotografias').onclick=()=>cargarFotografias();
+}
+async function cargarGrabaciones(){
+  const el=$('fotos-result'); fotosLoading();
+  const u=fbAuth.currentUser;
+  if(!u){ el.innerHTML='<div class="partidos-empty"><p>Inicia sesión.</p></div>'; return; }
+  const idToken=await u.getIdToken();
+  const isSenior=(segmentoActual()==='SENIORS');
+  let videosHTML='';
+  if(isSenior){
+    try{
+      let turnos=[];
+      const jug=jugadoresAsociados(); const nombre=jug.length?jug[0].nombre:'';
+      if(nombre){ const a=await apiFotos('srmiasist','&nombre='+encodeURIComponent(nombre)); turnos=(a.turnos||[]).map(t=>String(t.turno).toUpperCase()); }
+      const rv=await fetch(API_FOTOS+'?action=srvideos&idToken='+encodeURIComponent(idToken));
+      const dv=await rv.json();
+      let vids=dv.videos||[];
+      if(turnos.length) vids=vids.filter(v=>turnos.includes(String(v.turno).toUpperCase()));
+      if(vids.length) videosHTML=renderSrVideos(vids);
+    }catch(e){}
+  } else {
+    const seen={}, combos=[];
+    (PLAYERS||[]).forEach(p=>{ const k=(p.sede||'')+'|'+(p.cat||''); if((p.sede||p.cat)&&!seen[k]){ seen[k]=1; combos.push({sede:p.sede||'',cat:p.cat||''}); } });
+    let compVids=[];
+    if(!combos.length){
+      compVids=await fetchCompetencia(idToken,'','');
+    } else {
+      for(const c of combos){
+        const cv=await fetchCompetencia(idToken,c.sede,c.cat);
+        compVids=compVids.concat(cv);
+      }
+    }
+    const ddv={};
+    compVids=compVids.filter(v=>{ const k=v.url; if(ddv[k]) return false; ddv[k]=1; return true; });
+    videosHTML=renderCompetencia(compVids);
+  }
+  const backBtn='<button id="foto-volver" class="foto-back">← Volver</button>';
+  el.innerHTML=backBtn+(videosHTML||'<div class="partidos-empty"><div style="font-size:48px;margin-bottom:14px">🎥</div><p>Aún no hay grabaciones disponibles.</p></div>');
+  el.querySelectorAll('.foto-card[data-link]').forEach(b=>{ b.onclick=()=>abrirAlbum(b.dataset.link, b.dataset.title); });
+  const bv=$('foto-volver'); if(bv) bv.onclick=()=>mostrarMenuFotos();
+}
+async function cargarFotografias(){
+  const el=$('fotos-result'); fotosLoading();
+  const u=fbAuth.currentUser;
+  if(!u){ el.innerHTML='<div class="partidos-empty"><p>Inicia sesión.</p></div>'; return; }
+  const idToken=await u.getIdToken();
+  const isSenior=(segmentoActual()==='SENIORS');
+  let uniq=[];
+  if(!isSenior){
+    const seen={}, combos=[];
+    (PLAYERS||[]).forEach(p=>{ const k=(p.sede||'')+'|'+(p.cat||''); if((p.sede||p.cat)&&!seen[k]){ seen[k]=1; combos.push({sede:p.sede||'',cat:p.cat||''}); } });
+    let albums=[];
+    if(!combos.length){
+      const r=await fetchFotos(idToken,'','');
+      albums=r.fotos||[];
+    } else {
+      for(const c of combos){
+        const r=await fetchFotos(idToken,c.sede,c.cat);
+        albums=albums.concat(r.fotos||[]);
+      }
+    }
+    const dd={};
+    albums.forEach(a=>{ const k=(a.link||'')+'|'+(a.categoria||''); if(!dd[k]){ dd[k]=1; uniq.push(a); } });
+  }
+  const backBtn='<button id="foto-volver" class="foto-back">← Volver</button>';
+  if(!uniq.length){
+    el.innerHTML=backBtn+'<div class="partidos-empty"><div style="font-size:48px;margin-bottom:14px">📷</div><p>Aún no hay fotografías disponibles.</p></div>';
+    const bv=$('foto-volver'); if(bv) bv.onclick=()=>mostrarMenuFotos();
+    return;
+  }
+  const grupos={};
+  uniq.forEach(a=>{ const g=(a.mes||'Otros'); (grupos[g]=grupos[g]||[]).push(a); });
+  let h='';
+  Object.keys(grupos).forEach(g=>{
+    h+='<div class="foto-mesh">'+esc(g)+'</div><div class="foto-grid">';
+    grupos[g].forEach(a=>{
+      const t=[a.concepto,a.categoria,a.sede].filter(Boolean).join(' · ');
+      h+='<button class="foto-card" data-link="'+esc(a.link)+'" data-title="'+esc(t)+'">'+
+         '<div class="foto-ic">📷</div>'+
+         '<div class="foto-info"><div class="foto-conc">'+esc(a.concepto||'Álbum')+'</div>'+
+         '<div class="foto-meta">'+esc([a.categoria,a.sede].filter(Boolean).join(' · '))+'</div></div>'+
+         '<div class="foto-go">Ver ▸</div></button>';
+    });
+    h+='</div>';
+  });
+  el.innerHTML=backBtn+h;
+  el.querySelectorAll('.foto-card[data-link]').forEach(b=>{ b.onclick=()=>abrirAlbum(b.dataset.link, b.dataset.title); });
+  const bv=$('foto-volver'); if(bv) bv.onclick=()=>mostrarMenuFotos();
 }
 function fotosLoading(){ $('fotos-result').innerHTML='<div class="loader show"><div class="spin"></div><span>Cargando álbumes…</span></div>'; }
 async function fetchFotos(idToken,sede,cat){
@@ -1796,6 +1900,31 @@ function toggleProtocolos(){
   var sub=document.getElementById('protocolos-sub');
   if(!sub) return;
   sub.style.display = sub.style.display==='none' ? 'flex' : 'none';
+}
+function showViewProtocolos(){
+  $('view-home').style.display='none';
+  $('view-protocolos').style.display='block';
+  var logo=$('logoImgProto'); if(logo) logo.src=LOGO;
+  window.scrollTo({top:0});
+  var back=$('btn-proto-inicio'); if(back) back.onclick=function(){ $('view-protocolos').style.display='none'; $('view-home').style.display='block'; };
+}
+function showViewNutricion(){
+  $('view-home').style.display='none';
+  var el=$('view-nutricion');
+  if(!el) return;
+  el.style.display='block';
+  var logo=$('logoImgNutri'); if(logo) logo.src=LOGO;
+  window.scrollTo({top:0});
+  var back=$('btn-nutri-inicio'); if(back) back.onclick=function(){ el.style.display='none'; $('view-home').style.display='block'; };
+  var content=$('nutricion-content');
+  if(content && !content.innerHTML.trim()){
+    content.innerHTML='<div style="display:flex;flex-direction:column;gap:12px;padding:0 4px">'+
+      '<a class="home-btn home-btn-ghost" href="https://forms.gle/2wTQzM1oqUAw7rUW7" target="_blank" rel="noopener" style="text-decoration:none;font-size:15px;padding:18px 20px;font-weight:600">'+
+        '<span class="home-btn-icon">📋</span><span>Formulario Atención Nutricional</span></a>'+
+      '<button class="home-btn home-btn-ghost" onclick="abrirInformeNutricional()" style="font-size:15px;padding:18px 20px;font-weight:600">'+
+        '<span class="home-btn-icon">📊</span><span>Tu Informe Nutricional</span></button>'+
+    '</div>';
+  }
 }
 function extractDriveId(url){
   if(!url) return null;
@@ -2015,7 +2144,7 @@ function renderFotos(albums,prepend){
 }
 let ALBUM=[], LBI=0;
 function backAlbumsBtn(){ return '<button id="foto-volver" class="foto-back">← Volver a álbumes</button>'; }
-function bindBack(){ const b=$('foto-volver'); if(b) b.onclick=()=>{ if(typeof esAdmin==='function'&&esAdmin()){ $('fotos-admin-filter').style.display='block'; cargarFotosAdmin($('fotos-sede').value,$('fotos-cat').value); } else { cargarFotosApoderado(); } }; }
+function bindBack(){ const b=$('foto-volver'); if(b) b.onclick=()=>{ if(typeof esAdmin==='function'&&esAdmin()){ $('fotos-admin-filter').style.display='block'; cargarFotosAdmin($('fotos-sede').value,$('fotos-cat').value); } else { mostrarMenuFotos(); } }; }
 async function abrirAlbum(link, title){
   const el=$('fotos-result');
   if($('fotos-admin-filter')) $('fotos-admin-filter').style.display='none';
@@ -2219,7 +2348,8 @@ function renderChart(p){
   if(!canvas) return;
   if(chartInstance){ chartInstance.destroy(); chartInstance=null; }
   const labels=[], data=[];
-  MESES.forEach((m,i)=>{ const v=p.months[i]; if(v!==''&&v!=null){ labels.push(m); data.push(Number(v)||0); } });
+  const mesActual=new Date().getMonth();
+  MESES.forEach((m,i)=>{ if(i<2||i>mesActual) return; const v=p.months[i]; labels.push(m); data.push((v!==''&&v!=null)?Number(v)||0:0); });
   if(labels.length<2){ canvas.parentElement.innerHTML='<p class="chart-empty">Sin datos suficientes para la gráfica.</p>'; return; }
   chartInstance = new Chart(canvas, {
     type:'line',
@@ -2314,7 +2444,7 @@ function show(p){
   $('morosidad').style.display='none';
   $('ficha').classList.add('show');
   $('ficha').scrollIntoView({behavior:'smooth',block:'start'});
-  setTimeout(()=>{ renderChart(p); renderDonutAsis(p); }, 100);
+  setTimeout(()=>{ renderChart(p); }, 100);
   if (p && p.rut) {
     cargarEvaluacionesEntrenador(p.rut);
     actualizarPartidosFicha(p);
@@ -2341,12 +2471,10 @@ function fichaHTML(p){
     '<div class="insignias-wrap" id="p-insignias"></div></div>'+
   '</div><div class="fchips">'+chips+nacChip+edadChip+'</div></div>'+
   '<div class="fcard"><div class="fsect"><i></i>Asistencia · últimos 3 meses</div>'+
-    '<div class="asis-top"><div class="donut"><canvas id="donut-asis"></canvas>'+
-    '<div class="donut-mid"><div class="dv">'+pct+'%</div><div class="dl">Asistencia</div></div></div>'+
-    '<div class="asis-side">'+
+    '<div class="asis-side" style="display:flex;gap:12px;justify-content:center;margin-bottom:8px">'+
       '<div class="arow"><span class="m">Promedio mensual</span><span class="v">'+Math.round(prom)+'</span></div>'+
       '<div class="arow"><span class="m">Total 3 meses</span><span class="v">'+suma+'</span></div>'+
-    '</div></div>'+
+    '</div>'+
     '<div class="mmeses">'+mesesHTML+'</div>'+
     '<div class="chart-wrap" style="margin-top:14px"><canvas id="chart-asis"></canvas></div>'+
   '</div>'+
@@ -3359,8 +3487,8 @@ if($('bna-ficha')) $('bna-ficha').onclick=function(){ showFicha(); bnavSetActive
 if($('bna-partidos')) $('bna-partidos').onclick=function(){ showPartidos(); bnavSetActive('bna-partidos'); };
 if($('bna-fotos')) $('bna-fotos').onclick=function(){ showFotos(); bnavSetActive('bna-fotos'); };
 if($('bna-salir')) $('bna-salir').onclick=function(){ firebase.auth().signOut().then(()=>location.reload()); };
-if($('btn-nutricion')) $('btn-nutricion').onclick=toggleNutricion;
-if($('btn-protocolos')) $('btn-protocolos').onclick=toggleProtocolos;
+if($('btn-nutricion')) $('btn-nutricion').onclick=function(){ showViewNutricion(); };
+if($('btn-protocolos')) $('btn-protocolos').onclick=function(){ showViewProtocolos(); };
 
 if($('btn-soccer-camp')) $('btn-soccer-camp').onclick=function(){
   if(typeof esAdmin==='function' && esAdmin()){
