@@ -1107,6 +1107,22 @@ body.has-bnav .home-view{min-height:calc(100vh - 72px)}
       <span>Tu Informe Nutricional</span>
     </button>
   </div>
+
+  <!-- Sub-menú Soccer Camp admin (muestra los 3 formularios) -->
+  <div id="camp-sub" style="display:none;flex-direction:column;gap:8px;max-width:720px;margin:0 auto;padding:0 20px">
+    <a class="home-btn home-btn-ghost nutricion-opt" href="https://forms.gle/U7oLiF1dKgSFdwTK7" target="_blank" rel="noopener" style="text-decoration:none">
+      <span class="home-btn-icon">📍</span>
+      <span>Las Condes</span>
+    </a>
+    <a class="home-btn home-btn-ghost nutricion-opt" href="https://forms.gle/MVP3vTWyDdjLVPj48" target="_blank" rel="noopener" style="text-decoration:none">
+      <span class="home-btn-icon">📍</span>
+      <span>Peñalolén y La Florida</span>
+    </a>
+    <a class="home-btn home-btn-ghost nutricion-opt" href="https://forms.gle/QXnL5imRFgdGF8ju7" target="_blank" rel="noopener" style="text-decoration:none">
+      <span class="home-btn-icon">📍</span>
+      <span>Maipú</span>
+    </a>
+  </div>
 </div>
 
 <!-- ══ BOTTOM NAV (apoderado) ══ -->
@@ -3290,6 +3306,11 @@ if($('bna-salir')) $('bna-salir').onclick=function(){ firebase.auth().signOut().
 if($('btn-nutricion')) $('btn-nutricion').onclick=toggleNutricion;
 
 if($('btn-soccer-camp')) $('btn-soccer-camp').onclick=function(){
+  if(typeof esAdmin==='function' && esAdmin()){
+    var sub=$('camp-sub');
+    if(sub) sub.style.display = sub.style.display==='none' ? 'flex' : 'none';
+    return;
+  }
   var CAMP_FORMS = {
     'las condes': 'https://forms.gle/U7oLiF1dKgSFdwTK7',
     'peñalolen':  'https://forms.gle/MVP3vTWyDdjLVPj48',
