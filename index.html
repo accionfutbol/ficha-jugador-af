@@ -2556,29 +2556,35 @@ async function fetchAndUpdatePlayers(){
   for(let i=0;i<Math.min(rows.length,12);i++){
     if((rows[i][0]||'').toString().trim().toUpperCase()==='RUT'){h=i;break;}
   }
-  const start=h>=0?h+1:0, out=[];
-  for(let i=start;i<rows.length;i++){
-    const r=rows[i]; if(!r?.length) continue;
-    const rut=clean(r[C.rut]),nombre=clean(r[C.nombre]);
-    if(!rut||!nombre||rut.toUpperCase()==='LLENAR INFORMACIÓN') continue;
-    const tipo=clean(r[C.tipo]);
-    if(segmentoDeTipo(tipo)!==segmentoActual()) continue;
-    const estadoGen=clean(r[2]).toUpperCase();
-    const PERMITIDOS=['ACTIVO','ACTIVOS','NEW','FULL','LESIONADO'];
-    if(!PERMITIDOS.includes(estadoGen)) continue;
-    const months={};
-    for(let m=0;m<12;m++) months[m]=num(r[MES_BASE+m]);
-    out.push({rut,nombre,nac:fdate(r[C.nac]),edad:num(r[C.edad]),
-      sede:clean(r[C.sede]),cat:clean(r[C.cat]),pos:clean(r[C.pos]),pie:clean(r[C.pie]),correoAp:clean(r[26]).toLowerCase().trim(),correoJug:clean(r[22]).toLowerCase().trim(),
-      torneo:clean(r[C.torneo]),foto:C.foto>=0?clean(r[C.foto]):'',
-      pagoMens:clean(r[C.pagoMens]),nMor:num(r[C.nMor]),
-      part:num(r[C.part]),min:num(r[C.min]),
-      salto:num(r[C.salto]),saltoEst:clean(r[C.saltoEst]),
-      vel30:num(r[C.vel30]),velEst:clean(r[C.velEst]),
-      ift:num(r[C.ift]),iftEst:clean(r[C.iftEst]),
-      altura:num(r[C.altura]),peso:num(r[C.peso]),imc:num(r[C.imc]),
-      gc:num(r[C.gc]),mm:num(r[C.mm]),informeNutri:C.informeNutri>=0?clean(r[C.informeNutri]||''):'',months,key:norm(rut)});
+  const start=h>=0?h+1:0;
+  function _parsePlayers(filtrarSegmento){
+    const arr=[];
+    for(let i=start;i<rows.length;i++){
+      const r=rows[i]; if(!r?.length) continue;
+      const rut=clean(r[C.rut]),nombre=clean(r[C.nombre]);
+      if(!rut||!nombre||rut.toUpperCase()==='LLENAR INFORMACIÓN') continue;
+      const tipo=clean(r[C.tipo]);
+      if(filtrarSegmento && segmentoDeTipo(tipo)!==segmentoActual()) continue;
+      const estadoGen=clean(r[2]).toUpperCase();
+      const PERMITIDOS=['ACTIVO','ACTIVOS','NEW','FULL','LESIONADO'];
+      if(!PERMITIDOS.includes(estadoGen)) continue;
+      const months={};
+      for(let m=0;m<12;m++) months[m]=num(r[MES_BASE+m]);
+      arr.push({rut,nombre,nac:fdate(r[C.nac]),edad:num(r[C.edad]),
+        sede:clean(r[C.sede]),cat:clean(r[C.cat]),pos:clean(r[C.pos]),pie:clean(r[C.pie]),correoAp:clean(r[26]).toLowerCase().trim(),correoJug:clean(r[22]).toLowerCase().trim(),
+        torneo:clean(r[C.torneo]),foto:C.foto>=0?clean(r[C.foto]):'',
+        pagoMens:clean(r[C.pagoMens]),nMor:num(r[C.nMor]),
+        part:num(r[C.part]),min:num(r[C.min]),
+        salto:num(r[C.salto]),saltoEst:clean(r[C.saltoEst]),
+        vel30:num(r[C.vel30]),velEst:clean(r[C.velEst]),
+        ift:num(r[C.ift]),iftEst:clean(r[C.iftEst]),
+        altura:num(r[C.altura]),peso:num(r[C.peso]),imc:num(r[C.imc]),
+        gc:num(r[C.gc]),mm:num(r[C.mm]),informeNutri:C.informeNutri>=0?clean(r[C.informeNutri]||''):'',months,key:norm(rut)});
+    }
+    return arr;
   }
+  let out = _parsePlayers(true);
+  if(!out.length) out = _parsePlayers(false);
   const best={};
   for(const p of out){
     const sc=Object.values(p).filter(v=>v&&typeof v==='string').length;
