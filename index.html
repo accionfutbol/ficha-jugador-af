@@ -2547,7 +2547,8 @@ async function fetchAndUpdatePlayers(){
   const user = fbAuth.currentUser;
   if(!user) throw new Error('Sesión no iniciada');
   const idToken = await user.getIdToken();
-  const res = await fetch(API + '?action=fichaApoderado&idToken=' + encodeURIComponent(idToken), {cache:'no-store'});
+  var rutsParam = rutAsociado ? '&ruts=' + encodeURIComponent(rutAsociado) : '';
+  const res = await fetch(API + '?action=fichaApoderado&idToken=' + encodeURIComponent(idToken) + rutsParam, {cache:'no-store'});
   if(!res.ok) throw new Error('HTTP '+res.status);
   const rows = await res.json();
   if(rows && rows.error) throw new Error(rows.error);
