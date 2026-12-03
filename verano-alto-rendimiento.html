@@ -44,8 +44,16 @@
             opacity: 0; visibility: hidden; pointer-events: none;
         }
         .intro-video {
-            width: 100%; height: 100%; object-fit: cover;
             position: absolute; inset: 0;
+            width: 100%; height: 100%;
+            border: none;
+            pointer-events: none;
+        }
+        @media (min-aspect-ratio: 16/9) {
+            .intro-video { height: 100%; width: 177.78vh; left: 50%; transform: translateX(-50%); }
+        }
+        @media (max-aspect-ratio: 16/9) {
+            .intro-video { width: 100%; height: 56.25vw; top: 50%; transform: translateY(-50%); }
         }
         .intro-skip {
             position: absolute; bottom: 40px; right: 40px; z-index: 10;
@@ -436,9 +444,9 @@
 <!-- ══════ VIDEO INTRO ══════ -->
 <div class="intro-overlay" id="introOverlay">
     <img src="img/logo-af.jpg" alt="Acción Fútbol" class="intro-logo-watermark">
-    <video class="intro-video" id="introVideo" autoplay muted playsinline>
-        <source src="https://drive.google.com/uc?export=download&id=1P8Ec2x03JMVOcCXANNXunwiRpITJmvSR" type="video/mp4">
-    </video>
+    <iframe class="intro-video" id="introVideo"
+        src="https://drive.google.com/file/d/1P8Ec2x03JMVOcCXANNXunwiRpITJmvSR/preview?autoplay=1"
+        allow="autoplay" allowfullscreen></iframe>
     <button class="intro-skip" id="introSkip">Saltar intro <i class="fas fa-forward" style="margin-left:6px"></i></button>
 </div>
 
@@ -702,27 +710,23 @@
 // ── Video Intro ──
 (function(){
     var overlay = document.getElementById('introOverlay');
-    var video = document.getElementById('introVideo');
+    var iframe = document.getElementById('introVideo');
     var skipBtn = document.getElementById('introSkip');
     var page = document.getElementById('pageContent');
 
     function endIntro() {
+        if (overlay.classList.contains('hidden')) return;
         overlay.classList.add('hidden');
         page.classList.add('visible');
         document.body.classList.remove('intro-active');
-        video.pause();
+        setTimeout(function(){ iframe.src = ''; }, 800);
     }
 
-    video.addEventListener('ended', endIntro);
     skipBtn.addEventListener('click', endIntro);
-
-    video.addEventListener('error', function(){
-        endIntro();
-    });
 
     setTimeout(function(){
         if (!overlay.classList.contains('hidden')) endIntro();
-    }, 60000);
+    }, 120000);
 })();
 
 // Navbar scroll
