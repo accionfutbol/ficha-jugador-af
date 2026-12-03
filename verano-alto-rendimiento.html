@@ -46,14 +46,7 @@
         .intro-video {
             position: absolute; inset: 0;
             width: 100%; height: 100%;
-            border: none;
-            pointer-events: none;
-        }
-        @media (min-aspect-ratio: 16/9) {
-            .intro-video { height: 100%; width: 177.78vh; left: 50%; transform: translateX(-50%); }
-        }
-        @media (max-aspect-ratio: 16/9) {
-            .intro-video { width: 100%; height: 56.25vw; top: 50%; transform: translateY(-50%); }
+            object-fit: cover;
         }
         .intro-skip {
             position: absolute; bottom: 40px; right: 40px; z-index: 10;
@@ -444,9 +437,9 @@
 <!-- ══════ VIDEO INTRO ══════ -->
 <div class="intro-overlay" id="introOverlay">
     <img src="img/logo-af.jpg" alt="Acción Fútbol" class="intro-logo-watermark">
-    <iframe class="intro-video" id="introVideo"
-        src="https://drive.google.com/file/d/1P8Ec2x03JMVOcCXANNXunwiRpITJmvSR/preview?autoplay=1"
-        allow="autoplay" allowfullscreen></iframe>
+    <video class="intro-video" id="introVideo" autoplay muted playsinline>
+        <source src="img/intro-video.mp4" type="video/mp4">
+    </video>
     <button class="intro-skip" id="introSkip">Saltar intro <i class="fas fa-forward" style="margin-left:6px"></i></button>
 </div>
 
@@ -710,7 +703,7 @@
 // ── Video Intro ──
 (function(){
     var overlay = document.getElementById('introOverlay');
-    var iframe = document.getElementById('introVideo');
+    var video = document.getElementById('introVideo');
     var skipBtn = document.getElementById('introSkip');
     var page = document.getElementById('pageContent');
 
@@ -719,10 +712,12 @@
         overlay.classList.add('hidden');
         page.classList.add('visible');
         document.body.classList.remove('intro-active');
-        setTimeout(function(){ iframe.src = ''; }, 800);
+        video.pause();
     }
 
+    video.addEventListener('ended', endIntro);
     skipBtn.addEventListener('click', endIntro);
+    video.addEventListener('error', endIntro);
 
     setTimeout(function(){
         if (!overlay.classList.contains('hidden')) endIntro();
