@@ -48,6 +48,24 @@
             width: 100%; height: 100%;
             object-fit: cover;
         }
+        .intro-sound {
+            position: absolute; bottom: 40px; left: 40px; z-index: 10;
+            background: rgba(255,46,147,.85);
+            backdrop-filter: blur(10px);
+            border: none; color: #fff;
+            padding: 12px 24px; border-radius: 50px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: .85rem; font-weight: 600; letter-spacing: .5px;
+            cursor: pointer; text-transform: uppercase;
+            transition: all .3s;
+            animation: pulse-sound 2s infinite;
+        }
+        .intro-sound:hover { background: var(--rosa); transform: scale(1.05); }
+        .intro-sound.unmuted { background: rgba(255,255,255,.15); animation: none; }
+        @keyframes pulse-sound {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(255,46,147,.5); }
+            50% { box-shadow: 0 0 0 12px rgba(255,46,147,0); }
+        }
         .intro-skip {
             position: absolute; bottom: 40px; right: 40px; z-index: 10;
             background: rgba(255,255,255,.12);
@@ -440,6 +458,9 @@
     <video class="intro-video" id="introVideo" autoplay muted playsinline>
         <source src="img/intro-video.mp4" type="video/mp4">
     </video>
+    <button class="intro-sound" id="introSound">
+        <i class="fas fa-volume-mute"></i> Activar sonido
+    </button>
     <button class="intro-skip" id="introSkip">Saltar intro <i class="fas fa-forward" style="margin-left:6px"></i></button>
 </div>
 
@@ -714,6 +735,15 @@
         document.body.classList.remove('intro-active');
         video.pause();
     }
+
+    var soundBtn = document.getElementById('introSound');
+    soundBtn.addEventListener('click', function(){
+        video.muted = !video.muted;
+        soundBtn.classList.toggle('unmuted', !video.muted);
+        soundBtn.innerHTML = video.muted
+            ? '<i class="fas fa-volume-mute"></i> Activar sonido'
+            : '<i class="fas fa-volume-up"></i> Sonido activado';
+    });
 
     video.addEventListener('ended', endIntro);
     skipBtn.addEventListener('click', endIntro);
