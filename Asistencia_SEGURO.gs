@@ -219,6 +219,7 @@ function afGuardar_(body) {
     }
     if (cambio) sh.getRange(primera, cStart + 1, alto, width).setValues(blk);
   }
+  try { apEncolar_(body, data); } catch(e){}   // correo "asistió" a apoderados PRO (ver sección al final)
   try { sbSyncAsistencia_(body.sede, body.cat, body.fecha, body.marcas); } catch(e){}
   return { ok: true, escritos: escritos };
 }
@@ -1459,4 +1460,282 @@ function sbSyncEvaluacion_(body) {
   } catch (e) {
     Logger.log('sbSyncEvaluacion_ error: ' + e.toString());
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   CORREO "TU JUGADOR ASISTIÓ" — solo jugadores PRO
+   ═══════════════════════════════════════════════════════════════════════
+   1) afGuardar_ → apEncolar_: deja en cola (Script Properties) los RUT marcados OK
+      de esa sesión (fecha + sede + categoría). Si el entrenador cambia OK → F/J/L
+      antes del envío, el jugador sale de la cola.
+   2) Trigger cada 10 min → apEnviarCorreosAsistencia: cuando la sesión lleva
+      AP_ESPERA_MIN minutos sin cambios, envía 1 correo por jugador y sesión,
+      SOLO si en DATA FUTBOL (pestaña Base) su Tipo (col K) está en AP_TIPOS (hoy solo PRO).
+      Destinatario: Mail Ap. (col AA); si está vacío, Mail Jugador (col W).
+   3) Cada envío queda registrado en la pestaña AP_LOG_HOJA de la planilla de
+      respuestas de formularios (JUSTIF_ID).
+   Puesta en marcha (UNA vez, a mano, desde el editor):
+      - apCorreoPrueba()                  → manda un ejemplo a informacion@
+      - crearTriggerCorreosAsistencia()   → activa el envío automático
+   Para apagarlo: AP_ACTIVO = false (y re-desplegar) o borrar el trigger.
+   Las planillas sin RUT (layout femenino) no participan.
+   ═════════════════════════════════════════════════════════════════════ */
+var AP_ACTIVO      = true;
+var AP_DF_ID       = '196dXsAPdaJIQEnBV5ieI51kaGfWzhCxHCZJULN6np7M';  // DATA FUTBOL A.F 2026
+var AP_DF_HOJA     = 'Base';
+var AP_LOG_HOJA    = 'CORREOS ASISTENCIA PRO';
+var AP_ESPERA_MIN  = 10;   // minutos sin cambios en la sesión antes de enviar (margen para corregir)
+var AP_MAX_DIAS    = 2;    // no se envía por entrenamientos de hace más de N días
+var AP_TIPOS       = { 'PRO': 1 };   // Tipos (col K de Base) que reciben el correo (PROY pendiente: revisar RUT en planilla Proyección)
+var AP_DIAS_SEM    = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+var AP_MESES       = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+                      'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/* Fecha clave (YYYY-MM-DD) de hace N días */
+function apLimiteKey_() {
+  return afFechaKey_(new Date(Date.now() - AP_MAX_DIAS * 86400000));
+}
+
+/* Llamado desde afGuardar_ con la data LEÍDA ANTES de escribir (mismas filas). */
+function apEncolar_(body, data) {
+  if (!AP_ACTIVO) return;
+  var L = afHdrLayout_(data);
+  if (L.hdr < 0 || L.cRut < 0) return;                 // sin columna RUT: no aplica
+  var fk = afFechaKey_(body.fecha);
+  if (!fk || fk < apLimiteKey_()) return;
+
+  var cambios = {}, hay = false, marcas = body.marcas || [];
+  for (var i = 0; i < marcas.length; i++) {
+    var r = parseInt(marcas[i].row, 10) - 1;           // índice 0-based en data
+    if (isNaN(r) || r <= L.hdr || r >= data.length) continue;
+    var rut = afNormRut_(data[r][L.cRut]);
+    if (!rut) continue;
+    var mk = String(marcas[i].marca || '').trim().toUpperCase();
+    cambios[rut] = (mk === 'OK') ? (String(data[r][L.cNom] || '').trim() || rut) : null;
+    hay = true;
+  }
+  if (!hay) return;
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var key = 'APQ|' + fk + '|' + String(body.sede || '').trim() + '|' + String(body.cat || '').trim();
+    var q = JSON.parse(props.getProperty(key) || '{"t":0,"j":{}}');
+    for (var k in cambios) {
+      if (cambios[k]) q.j[k] = cambios[k]; else delete q.j[k];
+    }
+    q.t = Date.now();
+    props.setProperty(key, JSON.stringify(q));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* Lee la Base de DATA FUTBOL → { rutNorm: {nombre, tipo, apoderado, correos[]} } */
+function apLeerBase_() {
+  var sh = SpreadsheetApp.openById(AP_DF_ID).getSheetByName(AP_DF_HOJA);
+  if (!sh) throw new Error('No encontré la pestaña ' + AP_DF_HOJA + ' en DATA FUTBOL');
+  var data = sh.getRange(1, 1, sh.getLastRow(), Math.min(sh.getLastColumn(), 30)).getValues();
+  var hdr = 0;
+  for (var i = 0; i < Math.min(data.length, 12); i++) {
+    if (String(data[i][0]).trim().toUpperCase() === 'RUT') { hdr = i; break; }
+  }
+  var map = {};
+  for (var r = hdr + 1; r < data.length; r++) {
+    var rut = afNormRut_(data[r][0]);
+    if (!rut) continue;
+    var correos = apCorreos_(data[r][26]);             // AA = Mail Ap.
+    if (!correos.length) correos = apCorreos_(data[r][22]);   // W = Mail Jugador
+    map[rut] = {
+      nombre: String(data[r][1] || '').trim(),         // B
+      tipo: String(data[r][10] || '').trim().toUpperCase(),   // K
+      apoderado: String(data[r][24] || '').trim(),     // Y = Nombre Apoderado
+      correos: correos
+    };
+  }
+  return map;
+}
+
+/* Extrae correos válidos de una celda (puede traer varios separados por , ; / o espacios) */
+function apCorreos_(v) {
+  var m = String(v || '').toLowerCase().match(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/g);
+  if (!m) return [];
+  var out = [];
+  m.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+  return out;
+}
+
+function apEsc_(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* "martes 9 de diciembre" */
+function apFechaLarga_(fk) {
+  var p = fk.split('-');
+  var d = new Date(+p[0], +p[1] - 1, +p[2]);
+  return AP_DIAS_SEM[d.getDay()] + ' ' + d.getDate() + ' de ' + AP_MESES[d.getMonth()];
+}
+
+/* Nombre propio: "JUAN PÉREZ" → "Juan Pérez" */
+function apTitulo_(s) {
+  return String(s || '').toLowerCase().replace(/(^|[\s\-])(\S)/g, function (m, a, b) { return a + b.toUpperCase(); });
+}
+
+function apGrupo_(sede, cat) {
+  sede = String(sede || '').trim(); cat = String(cat || '').trim();
+  if (!sede) return cat;
+  if (!cat || sede.toUpperCase() === cat.toUpperCase()) return sede;
+  return cat + ' · ' + sede;
+}
+
+function apArmarCorreo_(jugador, apoderado, fk, sede, cat) {
+  var jug = apTitulo_(jugador);
+  var saludo = apoderado ? ('Hola ' + apTitulo_(apoderado.split(/\s+/)[0]) + ',') : 'Hola,';
+  var fecha = apFechaLarga_(fk);
+  var grupo = apGrupo_(sede, cat);
+  var asunto = '✅ ' + jug + ' asistió al entrenamiento (' + fk.split('-').reverse().join('-') + ')';
+  var html =
+    '<div style="background:#f4f4f6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">' +
+      '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e6e6ea">' +
+        '<div style="background:#0f0f12;padding:18px 24px;border-bottom:4px solid #ff2e93">' +
+          '<div style="color:#ff2e93;font-weight:bold;font-size:20px;letter-spacing:1px">ACCIÓN FÚTBOL</div>' +
+          '<div style="color:#bdbdc4;font-size:12px;margin-top:2px">Registro de asistencia</div>' +
+        '</div>' +
+        '<div style="padding:24px;color:#1c1c1e;font-size:15px;line-height:1.55">' +
+          '<p style="margin:0 0 14px">' + apEsc_(saludo) + '</p>' +
+          '<p style="margin:0 0 18px">Te confirmamos que <b>' + apEsc_(jug) + '</b> asistió al entrenamiento del <b>' + apEsc_(fecha) + '</b>.</p>' +
+          '<table style="border-collapse:collapse;font-size:14px;margin:0 0 18px">' +
+            '<tr><td style="padding:4px 14px 4px 0;color:#77777f">Jugador</td><td style="padding:4px 0"><b>' + apEsc_(jug) + '</b></td></tr>' +
+            '<tr><td style="padding:4px 14px 4px 0;color:#77777f">Grupo</td><td style="padding:4px 0">' + apEsc_(grupo) + '</td></tr>' +
+            '<tr><td style="padding:4px 14px 4px 0;color:#77777f">Asistencia</td><td style="padding:4px 0;color:#1f9d5b"><b>✔ Presente</b></td></tr>' +
+          '</table>' +
+          '<p style="margin:0">¡Gracias por el compromiso! Nos vemos en el próximo entrenamiento.</p>' +
+          '<p style="margin:18px 0 0;color:#c70f6e;font-weight:bold">Equipo Acción Fútbol</p>' +
+        '</div>' +
+        '<div style="padding:12px 24px;background:#fafafb;color:#9a9aa2;font-size:11px;border-top:1px solid #eee">' +
+          'Correo automático enviado cuando el entrenador registra la asistencia.' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  var texto = saludo + '\n\nTe confirmamos que ' + jug + ' asistió al entrenamiento del ' + fecha +
+              ' (' + grupo + ').\n\n¡Gracias por el compromiso!\nEquipo Acción Fútbol';
+  return { asunto: asunto, html: html, texto: texto };
+}
+
+/* Pestaña de registro (se crea sola) */
+function apHojaLog_() {
+  var ss = SpreadsheetApp.openById(JUSTIF_ID);
+  var sh = ss.getSheetByName(AP_LOG_HOJA);
+  if (!sh) {
+    sh = ss.insertSheet(AP_LOG_HOJA);
+    sh.appendRow(['ENVIADO EL', 'FECHA ENTRENAMIENTO', 'SEDE', 'CATEGORÍA', 'RUT', 'JUGADOR', 'CORREO', 'RESULTADO']);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+/* TRIGGER (cada 10 min): procesa la cola y envía los correos. */
+function apEnviarCorreosAsistencia() {
+  if (!AP_ACTIVO) return;
+  var inicio = Date.now();
+  var props = PropertiesService.getScriptProperties();
+  var lock = LockService.getScriptLock();
+
+  // 1) Foto de la cola (lock corto para no bloquear los guardados de asistencia)
+  if (!lock.tryLock(20000)) return;
+  var todo;
+  try { todo = props.getProperties(); } finally { lock.releaseLock(); }
+
+  var hoyK = afFechaKey_(new Date()), limK = apLimiteKey_();
+  var listas = [], borrar = [];
+  for (var key in todo) {
+    var p = key.split('|');
+    if (p[0] === 'APS' && p[1] < limK) { borrar.push(key); continue; }   // registro de enviados viejo
+    if (p[0] !== 'APQ') continue;
+    if (p[1] < limK) { borrar.push(key); continue; }                    // sesión muy antigua
+    if (p[1] > hoyK) continue;                                           // fecha futura: esperar
+    var q; try { q = JSON.parse(todo[key]); } catch (e) { borrar.push(key); continue; }
+    if (Date.now() - (q.t || 0) < AP_ESPERA_MIN * 60000) continue;      // aún la están editando
+    listas.push({ key: key, fk: p[1], sede: p[2], cat: p.slice(3).join('|'), q: q });
+  }
+
+  var base = null, cuota = MailApp.getRemainingDailyQuota(), log = [], resultados = [];
+  var ahora = new Date();
+  for (var i = 0; i < listas.length; i++) {
+    var s = listas[i];
+    var sKey = 'APS|' + s.key.substring(4);
+    var hechos = {};
+    try { (JSON.parse(todo[sKey] || '[]')).forEach(function (x) { hechos[x] = 1; }); } catch (e) {}
+    var completa = true;
+    for (var rut in s.q.j) {
+      if (hechos[rut]) continue;
+      if (Date.now() - inicio > 4.5 * 60000 || cuota <= 0) { completa = false; break; }
+      if (!base) base = apLeerBase_();
+      var info = base[rut];
+      if (!info || !AP_TIPOS[info.tipo]) { hechos[rut] = 1; continue; }   // tipo no habilitado: no se envía
+      var nombre = info.nombre || s.q.j[rut];
+      if (!info.correos.length) {
+        hechos[rut] = 1;
+        log.push([ahora, s.fk, s.sede, s.cat, rut, nombre, '', 'SIN CORREO EN BASE']);
+        continue;
+      }
+      var c = apArmarCorreo_(nombre, info.apoderado, s.fk, s.sede, s.cat);
+      var res = 'ENVIADO';
+      try {
+        MailApp.sendEmail({ to: info.correos.join(','), subject: c.asunto, htmlBody: c.html, body: c.texto, name: 'Acción Fútbol' });
+        cuota -= info.correos.length;
+      } catch (e) {
+        res = 'ERROR: ' + e.message;
+      }
+      hechos[rut] = 1;
+      log.push([ahora, s.fk, s.sede, s.cat, rut, nombre, info.correos.join(', '), res]);
+    }
+    resultados.push({ s: s, sKey: sKey, hechos: Object.keys(hechos), completa: completa });
+    if (!completa) break;
+  }
+
+  // 2) Guardar progreso (lock corto). La cola se borra solo si nadie la modificó mientras se enviaba.
+  lock.waitLock(20000);
+  try {
+    resultados.forEach(function (r) {
+      props.setProperty(r.sKey, JSON.stringify(r.hechos));
+      if (r.completa) {
+        var actual = props.getProperty(r.s.key);
+        if (actual) { try { if (JSON.parse(actual).t === r.s.q.t) props.deleteProperty(r.s.key); } catch (e) {} }
+      }
+    });
+    borrar.forEach(function (k) { props.deleteProperty(k); });
+  } finally {
+    lock.releaseLock();
+  }
+
+  if (log.length) {
+    var sh = apHojaLog_();
+    sh.getRange(sh.getLastRow() + 1, 1, log.length, log[0].length).setValues(log);
+  }
+}
+
+/* Activa el envío automático (ejecutar UNA vez a mano, logueado como informacion@). */
+function crearTriggerCorreosAsistencia() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'apEnviarCorreosAsistencia') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('apEnviarCorreosAsistencia').timeBased().everyMinutes(10).create();
+  Logger.log('Trigger creado. Cuota de correos disponible hoy: ' + MailApp.getRemainingDailyQuota());
+}
+
+/* Manda un correo de EJEMPLO a informacion@ para ver cómo se ve (no toca la cola). */
+function apCorreoPrueba() {
+  var c = apArmarCorreo_('JUAN PÉREZ GONZÁLEZ', 'MARÍA GONZÁLEZ', afFechaKey_(new Date()), 'LAS CONDES', 'S16');
+  MailApp.sendEmail({ to: 'informacion@accionfutbol.cl', subject: '[PRUEBA] ' + c.asunto, htmlBody: c.html, body: c.texto, name: 'Acción Fútbol' });
+  Logger.log('Prueba enviada. Cuota restante hoy: ' + MailApp.getRemainingDailyQuota());
+}
+
+/* Diagnóstico: muestra en el registro lo que hay en cola. */
+function apVerCola() {
+  var all = PropertiesService.getScriptProperties().getProperties();
+  Object.keys(all).sort().forEach(function (k) {
+    if (k.indexOf('APQ|') === 0 || k.indexOf('APS|') === 0) Logger.log(k + ' → ' + all[k]);
+  });
 }
