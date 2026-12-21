@@ -4,168 +4,158 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0c0c0e">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
 <title>Acción Fútbol · Marcar asistencia</title>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0c0c0e;--panel:#161619;--panel2:#1f1f24;--line:#2a2a30;--pink:#ff2e93;--ink:#f5f5f7;--muted:#9a9aa3;--ok:#27c281;--red:#ff4d5e;--warn:#ffb020}
+:root{--bg:#0c0c0e;--panel:#161619;--panel2:#1f1f24;--line:#2a2a30;--pink:#ff2e93;--ink:#f5f5f7;--muted:#9a9aa3;--ok:#27c281;--red:#ff4d5e}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 18px;-webkit-font-smoothing:antialiased}
-.wrap{width:100%;max-width:420px;text-align:center}
-.brand{font-family:'Oswald';font-weight:700;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--pink);margin-bottom:6px}
-.sede{font-family:'Oswald';font-weight:700;font-size:26px;text-transform:uppercase;letter-spacing:.02em;margin-bottom:22px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px 20px;text-align:left}
-.big{font-size:64px;line-height:1;text-align:center;margin-bottom:12px}
-.t{font-family:'Oswald';font-weight:700;font-size:24px;text-transform:uppercase;text-align:center;letter-spacing:.02em}
+body{background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;min-height:100vh;min-height:100dvh;padding:28px 16px 40px;-webkit-font-smoothing:antialiased}
+.wrap{width:100%;max-width:460px;margin:0 auto}
+.brand{font-family:'Oswald';font-weight:700;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--pink);text-align:center;margin-bottom:4px}
+.sede{font-family:'Oswald';font-weight:700;font-size:28px;text-transform:uppercase;letter-spacing:.02em;text-align:center;margin-bottom:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 20px;text-align:center}
+.big{font-size:64px;line-height:1;margin-bottom:12px}
+.t{font-family:'Oswald';font-weight:700;font-size:22px;text-transform:uppercase;letter-spacing:.02em;text-align:center}
 .t.ok{color:var(--ok)} .t.err{color:var(--red)}
-.s{color:var(--muted);font-size:14px;text-align:center;margin-top:8px;line-height:1.45;white-space:pre-line}
-label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 6px;font-weight:600}
-input{width:100%;background:var(--panel2);border:1.5px solid var(--line);border-radius:12px;color:var(--ink);font-size:16px;padding:13px 14px;outline:none;margin-bottom:14px;font-family:inherit}
-input:focus{border-color:var(--pink)}
-.btn{width:100%;padding:15px;border:none;border-radius:12px;background:var(--pink);color:#fff;font-family:'Oswald';font-weight:700;font-size:16px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;margin-top:16px}
-.btn:disabled{opacity:.5}
+.s{color:var(--muted);font-size:14px;margin-top:6px;line-height:1.45;white-space:pre-line;text-align:center}
+.btn{width:100%;padding:16px;border:none;border-radius:12px;background:var(--pink);color:#fff;font-family:'Oswald';font-weight:700;font-size:16px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;margin-top:14px}
+.btn.verde{background:var(--ok);color:#04231a;margin-top:20px}
 .btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
-.opt{display:block;width:100%;text-align:left;background:var(--panel2);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px;color:var(--ink);cursor:pointer;font-family:inherit}
-.opt b{display:block;font-size:15px}
-.opt span{font-size:12px;color:var(--muted)}
-.opt.done{border-color:rgba(39,194,129,.5)}
-.opt.done span{color:var(--ok)}
-.msg{font-size:13px;color:var(--red);margin-top:10px;display:none}
-.spin{width:44px;height:44px;border:4px solid var(--line);border-top-color:var(--pink);border-radius:50%;margin:6px auto 16px;animation:sp 0.9s linear infinite}
+.cats{display:grid;gap:10px;margin-top:18px}
+.cat{width:100%;min-height:58px;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:12px 18px;color:var(--ink);cursor:pointer;font-family:'Oswald';font-weight:600;font-size:19px;letter-spacing:.03em;text-align:left;text-transform:uppercase}
+.cat:active,.jug:active{border-color:var(--pink)}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.head .t{text-align:left}
+.link{background:none;border:none;color:var(--pink);font:600 13px 'Inter';cursor:pointer;padding:10px 0;white-space:nowrap}
+.busca{position:sticky;top:0;background:var(--bg);padding:6px 0 12px;z-index:2}
+input{width:100%;background:var(--panel2);border:1.5px solid var(--line);border-radius:12px;color:var(--ink);font-size:16px;padding:14px;outline:none;font-family:inherit}
+input:focus{border-color:var(--pink)}
+.jug{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;text-align:left;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:8px;color:var(--ink);cursor:pointer;font:600 15px/1.3 'Inter'}
+.jug small{display:block;font-weight:500;font-size:12px;color:var(--muted);margin-top:2px}
+.jug.done{border-color:rgba(39,194,129,.45);cursor:default}
+.tag{flex-shrink:0;font-family:'Oswald';font-weight:700;font-size:14px;color:#04231a;background:var(--ok);border-radius:8px;padding:5px 11px}
+.spin{width:44px;height:44px;border:4px solid var(--line);border-top-color:var(--pink);border-radius:50%;margin:6px auto 14px;animation:sp .9s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
-.foot{margin-top:18px;font-size:12px;color:var(--muted)}
-.foot a{color:var(--pink);text-decoration:none}
-.hidden{display:none}
+.hidden{display:none !important}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="brand">Acción Fútbol</div>
-  <div class="sede" id="sede-tit">Marcar asistencia</div>
+  <div class="sede" id="sede-tit">Asistencia</div>
 
-  <!-- CARGANDO -->
-  <div class="card" id="v-load">
-    <div class="spin"></div>
-    <div class="s" id="load-txt">Cargando…</div>
+  <div class="card" id="v-load"><div class="spin"></div><div class="s" id="load-txt">Cargando…</div></div>
+
+  <div class="hidden" id="v-cats">
+    <div class="t">Elige tu categoría</div>
+    <div class="cats" id="cats"></div>
   </div>
 
-  <!-- LOGIN -->
-  <div class="card hidden" id="v-login">
-    <div class="t" style="margin-bottom:6px">Inicia sesión</div>
-    <div class="s" style="margin-bottom:18px">Usa la misma cuenta del portal del jugador.</div>
-    <label>Correo</label>
-    <input type="email" id="email" autocomplete="username" inputmode="email">
-    <label>Contraseña</label>
-    <input type="password" id="pass" autocomplete="current-password">
-    <button class="btn" id="btn-login">Ingresar y marcar</button>
-    <div class="msg" id="login-err"></div>
-    <div class="foot">¿No tienes cuenta? <a href="/">Regístrate en el portal</a></div>
+  <div class="hidden" id="v-lista">
+    <div class="head">
+      <div class="t" id="lista-tit"></div>
+      <button class="link" id="btn-cat">Cambiar categoría</button>
+    </div>
+    <div class="busca"><input type="search" id="q" placeholder="Busca tu nombre" aria-label="Busca tu nombre" autocomplete="off"></div>
+    <div id="jugs"></div>
   </div>
 
-  <!-- ELEGIR -->
-  <div class="card hidden" id="v-elegir">
-    <div class="t">¿A qué entrenamiento llegaste?</div>
-    <div class="s">Elige una opción.</div>
-    <div id="opciones"></div>
+  <div class="card hidden" id="v-conf">
+    <div class="s" style="margin:0 0 8px">¿Eres tú?</div>
+    <div class="t" id="conf-nom"></div>
+    <div class="s" id="conf-lugar"></div>
+    <button class="btn verde" id="btn-si">Sí, estoy presente</button>
+    <button class="btn ghost" id="btn-no">No, volver a la lista</button>
   </div>
 
-  <!-- RESULTADO -->
   <div class="card hidden" id="v-res">
     <div class="big" id="res-ico"></div>
     <div class="t" id="res-tit"></div>
     <div class="s" id="res-sub"></div>
-    <button class="btn ghost hidden" id="btn-otro">Marcar a otro jugador</button>
-    <button class="btn hidden" id="btn-retry">Reintentar</button>
+    <button class="btn ghost" id="btn-res"></button>
   </div>
-
-  <div class="foot hidden" id="foot-user"><span id="user-mail"></span> · <a href="#" id="btn-salir">Cambiar cuenta</a></div>
 </div>
 
 <script>
 const API_ASIS = 'https://script.google.com/macros/s/AKfycbwa53UNt6Q1MmxCt9g8EGB63Hu_r-UqzUQ1Uh51YWfe5ZuZCFTSVenPFLUGOVnghbIt/exec';
-firebase.initializeApp({
-  apiKey: "AIzaSyCUAjo8Y2UboI7yf1Hx0t-RGB5MnFlhqRw",
-  authDomain: "accion---futbol-f0b72.firebaseapp.com",
-  projectId: "accion---futbol-f0b72",
-  storageBucket: "accion---futbol-f0b72.firebasestorage.app",
-  messagingSenderId: "510456063312",
-  appId: "1:510456063312:web:774c9ef2e7747064e43855"
-});
-const fbAuth = firebase.auth();
-fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
-
 const $ = id => document.getElementById(id);
-const SEDE = (new URLSearchParams(location.search).get('sede') || '').trim();
+const QS = new URLSearchParams(location.search);
+const SEDE = (QS.get('sede')||'').trim(), K = (QS.get('k')||'').trim();
+const MEM = 'af_checkin_cat_' + SEDE;            // recuerda la categoría del último check-in
+let LISTAS = [], ACTUAL = null, JUGS = [], ELEGIDO = null;
+
 if (SEDE) $('sede-tit').textContent = SEDE;
 
 function esc(s){ return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function ver(id){ ['v-load','v-login','v-elegir','v-res'].forEach(v=>$(v).classList.toggle('hidden', v!==id)); }
-function cargando(txt){ $('load-txt').textContent = txt; ver('v-load'); }
-function titulo(s){ return String(s||'').toLowerCase().replace(/(^|\s)\S/g, m=>m.toUpperCase()); }
-function cuentaVarios(){ const u=fbAuth.currentUser; return !!(u && String(u.displayName||'').indexOf('|')>=0); }
+function plano(s){ return String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+function lugar(x){ return x.sede===x.cat ? x.cat : (plano(x.sede).includes(plano(SEDE)) ? x.cat : x.sede+' · '+x.cat); }
+function ver(id){ ['v-load','v-cats','v-lista','v-conf','v-res'].forEach(v=>$(v).classList.toggle('hidden', v!==id)); window.scrollTo(0,0); }
+function cargando(t){ $('load-txt').textContent=t; ver('v-load'); }
+function leerMem(){ try{ return localStorage.getItem(MEM)||''; }catch(e){ return ''; } }
+function guardarMem(v){ try{ localStorage.setItem(MEM,v); }catch(e){} }
 
-function resultado(tipo, tit, sub){
-  $('res-ico').textContent = tipo==='ok' ? '✅' : (tipo==='ya' ? '👍' : '⚠️');
+async function api(action, extra){
+  const res = await fetch(API_ASIS, { method:'POST', body: JSON.stringify(Object.assign({ action, sede:SEDE, k:K }, extra||{})) });
+  return await res.json();
+}
+function resultado(tipo, tit, sub, boton, alTocar){
+  $('res-ico').textContent = { ok:'✅', ya:'👍', err:'⚠️' }[tipo];
   $('res-tit').textContent = tit;
   $('res-tit').className = 't ' + (tipo==='err' ? 'err' : 'ok');
-  $('res-sub').textContent = sub || '';
-  $('btn-retry').classList.toggle('hidden', tipo!=='err');
-  $('btn-otro').classList.toggle('hidden', tipo==='err' || !cuentaVarios());
+  $('res-sub').textContent = sub||'';
+  $('btn-res').textContent = boton||'';
+  $('btn-res').classList.toggle('hidden', !boton);
+  $('btn-res').onclick = alTocar||null;
   ver('v-res');
 }
+function sinConexion(reintentar){ resultado('err','Sin conexión','Revisa tu internet e inténtalo de nuevo.','Reintentar',reintentar); }
 
-async function checkin(extra){
-  const u = fbAuth.currentUser; if(!u){ ver('v-login'); return; }
+async function inicio(){
+  if(!SEDE || !K){ resultado('err','Código no válido','Escanea el QR que está en la entrada de la cancha.'); return; }
+  cargando('Cargando categorías…');
+  let d; try{ d = await api('qrlistas'); }catch(e){ sinConexion(inicio); return; }
+  if(d.error){ resultado('err','No se pudo abrir',d.error); return; }
+  LISTAS = d.listas||[];
+  $('cats').innerHTML = LISTAS.map((x,i)=>'<button class="cat" data-i="'+i+'">'+esc(lugar(x))+'</button>').join('');
+  $('cats').querySelectorAll('.cat').forEach(b=>{ b.onclick=()=>abrir(LISTAS[+b.dataset.i]); });
+  const previa = LISTAS.find(x=>x.id===leerMem());
+  if(previa) abrir(previa); else ver('v-cats');
+}
+async function abrir(x){
+  ACTUAL = x; cargando('Cargando la lista…');
+  let d; try{ d = await api('qrlista',{ lista:x.id }); }catch(e){ sinConexion(()=>abrir(x)); return; }
+  if(d.error){ resultado('err', d.sinFecha?'Hoy no hay lista':'No se pudo abrir', d.error, 'Elegir otra categoría', ()=>ver('v-cats')); return; }
+  JUGS = (d.jugadores||[]).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+  $('lista-tit').textContent = lugar(x);
+  $('q').value=''; pintar(); ver('v-lista');
+}
+function pintar(){
+  const pal = plano($('q').value).split(/\s+/).filter(Boolean);
+  const vis = JUGS.map((p,i)=>({p,i})).filter(o=>{ const n=plano(o.p.nombre); return pal.every(w=>n.includes(w)); });
+  $('jugs').innerHTML = vis.map(({p,i})=>
+    '<button class="jug'+(p.ok?' done':'')+'" data-i="'+i+'"'+(p.ok?' disabled':'')+'><span>'+esc(p.nombre)+(p.sub?'<small>'+esc(p.sub)+'</small>':'')+'</span>'+(p.ok?'<span class="tag">OK</span>':'')+'</button>'
+  ).join('') || '<div class="s" style="padding:24px 0">No encontramos ese nombre.\nRevisa la categoría o avisa a tu entrenador.</div>';
+  $('jugs').querySelectorAll('.jug').forEach(b=>{ b.onclick=()=>{
+    ELEGIDO = JUGS[+b.dataset.i];
+    $('conf-nom').textContent = ELEGIDO.nombre; $('conf-lugar').textContent = SEDE===lugar(ACTUAL) ? SEDE : SEDE+' · '+lugar(ACTUAL);
+    ver('v-conf');
+  }; });
+}
+async function marcar(){
+  const p = ELEGIDO, x = ACTUAL; if(!p) return;
   cargando('Marcando tu asistencia…');
-  try{
-    const t = await u.getIdToken();
-    const body = Object.assign({ action:'checkin', idToken:t, sede:SEDE }, extra||{});
-    const res = await fetch(API_ASIS, { method:'POST', body: JSON.stringify(body) });
-    const d = await res.json();
-    if(d.error){ resultado('err', 'No se pudo marcar', d.error); return; }
-    if(d.elegir){ mostrarOpciones(d.elegir); return; }
-    const lugar = [d.sede, d.cat].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join(' · ');
-    if(d.ya) resultado('ya', titulo(d.nombre) + ' ya estaba presente', lugar);
-    else resultado('ok', '¡Presente, ' + titulo(String(d.nombre||'').split(' ')[0]) + '!', lugar + (d.hora ? ' · ' + d.hora + ' h' : '') + '\nTu entrenador ya lo ve en su lista.');
-  }catch(e){
-    resultado('err', 'Sin conexión', 'Revisa tu internet e inténtalo de nuevo.');
-  }
+  let d; try{ d = await api('qrmarcar',{ lista:x.id, row:p.row, nombre:p.nombre }); }catch(e){ sinConexion(marcar); return; }
+  if(d.error){ resultado('err','No se pudo marcar',d.error,'Volver a la lista',()=>abrir(x)); return; }
+  guardarMem(x.id); p.ok = true;
+  resultado(d.ya?'ya':'ok', d.ya?'Ya estabas presente':'¡Presente!', p.nombre+'\n'+lugar(x)+(d.hora?' · '+d.hora+' h':''), 'Marcar a otro jugador', ()=>abrir(x));
 }
-
-function mostrarOpciones(ops){
-  $('opciones').innerHTML = ops.map((o,i)=>{
-    const lugar = [o.sede, o.cat].filter((x,k,a)=>x && a.indexOf(x)===k).join(' · ');
-    const done = o.marca==='OK';
-    return '<button class="opt'+(done?' done':'')+'" data-i="'+i+'"><b>'+esc(titulo(o.nombre))+'</b><span>'+esc(lugar)+(done?' · ✓ ya presente':'')+'</span></button>';
-  }).join('');
-  $('opciones').querySelectorAll('.opt').forEach(b=>{ b.onclick=()=>checkin({ lista: ops[+b.dataset.i].id }); });
-  ver('v-elegir');
-}
-
-$('btn-login').onclick = async ()=>{
-  const email=$('email').value.trim(), pass=$('pass').value;
-  const err=$('login-err'); err.style.display='none';
-  if(!email||!pass){ err.textContent='Ingresa correo y contraseña.'; err.style.display='block'; return; }
-  $('btn-login').disabled=true;
-  try{ await fbAuth.signInWithEmailAndPassword(email,pass); }
-  catch(e){
-    const m={'auth/invalid-email':'Correo inválido.','auth/user-not-found':'No existe una cuenta con ese correo.','auth/wrong-password':'Contraseña incorrecta.','auth/invalid-credential':'Correo o contraseña incorrectos.','auth/too-many-requests':'Demasiados intentos. Espera unos minutos.'};
-    err.textContent=m[e.code]||'No se pudo iniciar sesión.'; err.style.display='block';
-  }
-  $('btn-login').disabled=false;
-};
-$('pass').addEventListener('keydown', e=>{ if(e.key==='Enter') $('btn-login').click(); });
-$('btn-retry').onclick = ()=>checkin();
-$('btn-otro').onclick = ()=>checkin();
-$('btn-salir').onclick = e=>{ e.preventDefault(); fbAuth.signOut(); };
-
-cargando('Cargando…');
-fbAuth.onAuthStateChanged(user=>{
-  $('foot-user').classList.toggle('hidden', !user);
-  if(user){ $('user-mail').textContent = user.email; checkin(); }
-  else ver('v-login');
-});
+$('q').oninput = pintar;
+$('btn-cat').onclick = ()=>ver('v-cats');
+$('btn-no').onclick = ()=>ver('v-lista');
+$('btn-si').onclick = marcar;
+inicio();
 </script>
 </body>
 </html>

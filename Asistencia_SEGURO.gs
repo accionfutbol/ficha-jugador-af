@@ -20,6 +20,7 @@ function doGet(e) {
 
     if (p.action === 'config') return afOut_({ sedes: afLeerMaestra_().map(function(x){ return {sede:x.sede, categoria:x.categoria}; }) });
     if (p.action === 'roster') return afOut_(afRoster_(p.sede, p.cat, p.fecha));
+    if (p.action === 'qrclaves') return afOut_(ciClaves_(p.sedes));
     if (p.action === 'motivo') return afOut_(afMotivoJ_(p.sede, p.cat, p.fecha, p.rut));
     if (p.action === 'uniroster') return afOut_(afUniRoster_(p.sede, p.cat));
     if (p.action === 'partidos') return afOut_(afPartidos_(p.rut));
@@ -42,7 +43,7 @@ function doPost(e) {
   try {
     var body = {};
     try { body = JSON.parse(e.postData.contents); } catch (x) { return afOut_({ error: 'JSON inválido' }); }
-    if (body.action === 'checkin') return afOut_(afCheckin_(body));   // jugador (token del portal jugador)
+    if (/^qr(listas|lista|marcar)$/.test(body.action)) return afOut_(ciPublico_(body));   // jugador con el QR (sin sesión, con clave de sede)
     var email = afAuth_(body.idToken);
     if (!email) return afOut_({ error: 'No autorizado' });
     if (body.action === 'save') return afOut_(afGuardar_(body));
@@ -1767,241 +1768,137 @@ function apVerCola() {
 }
 
 /* ═══════════ CHECK-IN CON QR (QR fijo impreso en la entrada de cada sede) ═══════════
-   El jugador escanea el QR → jugadoraccionfutbol.cl/checkin.html?sede=XXX → con su sesión
-   del portal jugador llama:
-     POST {action:'checkin', idToken (Firebase accion---futbol-f0b72), sede, rut?, lista?}
-   Busca al jugador (RUT de la cuenta) en las listas de esa sede (+ PROYECCIÓN, PRO ELITE,
-   FEMENINO, que entrenan en varias canchas) y marca OK en la columna de HOY usando afGuardar_
-   (mismo efecto que el entrenador: borra L futuras, correo PRO, sync). Deja una nota en la celda
-   "Check-in QR HH:mm" para que la app del entrenador muestre quién llegó por QR.
-   Respuestas: {ok,nombre,sede,cat,hora} · {ok,ya:true,...} · {ok,elegir:[{id,nombre,sede,cat,marca}]} · {error} */
-var CI_API_KEY_JUG   = 'AIzaSyCUAjo8Y2UboI7yf1Hx0t-RGB5MnFlhqRw';  // clave web (pública) del Firebase del portal jugador
-var CI_FIJAS_SIEMPRE = { 'PROYECCION': 1, 'PROELITE': 1, 'FEMENINO': 1 };  // afNorm_ de la sede
-var CI_TTL           = 21600;  // 6 h de caché del índice por sede
+   El jugador escanea el QR → jugadoraccionfutbol.cl/checkin.html?sede=XXX&k=CLAVE → elige su
+   categoría → busca su nombre en la lista de HOY → lo toca y queda OK. SIN iniciar sesión.
+   Acciones públicas (POST), protegidas por la clave secreta de la sede que va en el QR:
+     {action:'qrlistas', sede, k}                       → {ok, listas:[{id,sede,cat}]}
+     {action:'qrlista',  sede, k, lista}                → {ok, fecha, jugadores:[{row,nombre,sub,ok}]}
+     {action:'qrmarcar', sede, k, lista, row, nombre}   → {ok, nombre, sede, cat, hora} | {ok, ya:true}
+   Hacia afuera solo salen NOMBRES y si está presente: nunca RUT, teléfonos ni marcas J/L.
+   Solo escribe OK, solo en la columna de HOY, y usa afGuardar_ (mismo efecto que el entrenador:
+   borra L futuras, correo PRO, sync). Deja la nota "Check-in QR HH:mm" en la celda.
+   Las claves las pide el entrenador (con sesión) desde qr-checkin.html: ?action=qrclaves&sedes=A|B.
+   Si un QR se filtra: ejecutar ciCambiarClaves() en el editor y volver a imprimir los afiches. */
+var CI_FIJAS_SIEMPRE = { 'PROYECCION': 1, 'PROELITE': 1, 'FEMENINO': 1 };  // entrenan en varias canchas
+var CI_PROP          = 'CI_QR_SECRETO';
 
-function afCheckin_(body) {
-  var u = ciAuthJugador_(body.idToken);
-  if (!u) return { error: 'Tu sesión expiró. Vuelve a iniciar sesión.' };
-  var ruts = ciRutsCuenta_(u);
-  if (!ruts.length) return { error: 'Tu cuenta no tiene jugadores asociados. Contacta a la academia.' };
-  if (body.rut) {
-    var pedido = afNormRut_(body.rut);
-    ruts = ruts.filter(function (r) { return r === pedido; });
-    if (!ruts.length) return { error: 'Ese jugador no está asociado a tu cuenta.' };
+/* Clave de una sede (HMAC del secreto del proyecto). crear=true solo desde acciones con sesión. */
+function ciClave_(sede, crear) {
+  var s = afNorm_(sede);
+  if (!s) return '';
+  var props = PropertiesService.getScriptProperties();
+  var sec = props.getProperty(CI_PROP);
+  if (!sec) {
+    if (!crear) return '';
+    sec = Utilities.getUuid() + Utilities.getUuid();
+    props.setProperty(CI_PROP, sec);
   }
-  var hoy = afFechaKey_(new Date());
-  var nombres = null;
-  var getNombres = function () { return nombres || (nombres = ciNombres_(ruts)); };
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, sec)).replace(/[^A-Za-z0-9]/g, '').substring(0, 12);
+}
 
-  var cands = ciCandidatos_(ciIndice_(body.sede, false), ruts, getNombres);
-  if (!cands.length) cands = ciCandidatos_(ciIndice_(body.sede, true), ruts, getNombres);  // índice viejo: reconstruye
-  if (!cands.length) return { error: 'No encontramos a tu jugador en las listas' + (body.sede ? ' de ' + body.sede : '') + '. Avisa a tu entrenador.' };
+/* Entrenador (con sesión): claves para armar los afiches */
+function ciClaves_(sedes) {
+  var out = {};
+  String(sedes || '').split('|').forEach(function (s) { s = s.trim(); if (s) out[s] = ciClave_(s, true); });
+  return { ok: true, claves: out };
+}
 
-  var opciones = [], hojas = {};
-  for (var i = 0; i < cands.length; i++) {
-    var c = cands[i];
-    try {
-      var sh = hojas[c.id] || (hojas[c.id] = ciHoja_(c.id));
-      if (!sh) continue;
-      var data = sh.getDataRange().getValues();
-      var L = afHdrLayout_(data);
-      if (L.hdr < 0) continue;
-      var col = afColumnaFecha_(data[L.hdr], hoy);
-      if (col < 0) continue;                               // esa lista no entrena hoy
-      var r = ciFila_(data, L, c.rut, c.nombre);
-      if (r < 0) continue;
-      opciones.push({ id: c.sede + '||' + c.cat + '||' + c.rut, pid: c.id, sede: c.sede, cat: c.cat, rut: c.rut,
-                      row: r + 1, col: col + 1, nombre: String(data[r][L.cNom] || '').trim(),
-                      marca: String(data[r][col] || '').trim().toUpperCase() });
-    } catch (e) {}
+/* A MANO desde el editor: invalida todos los QR impresos (hay que reimprimir los afiches). */
+function ciCambiarClaves() {
+  PropertiesService.getScriptProperties().deleteProperty(CI_PROP);
+  Logger.log('Claves anuladas. Abre qr-checkin.html e imprime los afiches nuevos.');
+}
+
+/* Entrada de las acciones públicas del QR */
+function ciPublico_(body) {
+  var clave = ciClave_(body.sede, false);
+  if (!clave || String(body.k || '') !== clave) return { error: 'Este código QR ya no es válido. Avisa a tu entrenador.' };
+  var listas = ciListas_(body.sede);
+  if (body.action === 'qrlistas') {
+    return { ok: true, listas: listas.map(function (x) { return { id: x.sede + '||' + x.cat, sede: x.sede, cat: x.cat }; }) };
   }
-  if (!opciones.length) return { error: 'Hoy (' + hoy.split('-').reverse().join('-') + ') no hay entrenamiento en la lista de tu jugador. Avisa a tu entrenador.' };
-  if (body.lista) {
-    opciones = opciones.filter(function (o) { return o.id === body.lista; });
-    if (!opciones.length) return { error: 'Opción no válida. Escanea el QR de nuevo.' };
+  var x = null;
+  for (var i = 0; i < listas.length; i++) if (listas[i].sede + '||' + listas[i].cat === body.lista) { x = listas[i]; break; }
+  if (!x) return { error: 'Esa categoría no está en esta sede.' };
+  var t = ciAbrir_(x);
+  if (t.error) return t;
+  if (body.action === 'qrlista') return ciLista_(t);
+  if (body.action === 'qrmarcar') return ciMarcar_(x, t, body);
+  return { error: 'action no reconocida' };
+}
+
+/* Listas que se ofrecen en una sede (la LISTA MAESTRA queda 10 min en caché) */
+function ciListas_(sede) {
+  var cache = CacheService.getScriptCache(), todas = null, hit = cache.get('CIMAESTRA');
+  if (hit) { try { todas = JSON.parse(hit); } catch (e) {} }
+  if (!todas) {
+    todas = afLeerMaestra_().map(function (x) { return { sede: x.sede, cat: x.categoria, id: x.id }; });
+    try { cache.put('CIMAESTRA', JSON.stringify(todas), 600); } catch (e) {}
   }
-  if (opciones.length > 1) {
-    return { ok: true, elegir: opciones.map(function (o) { return { id: o.id, nombre: o.nombre, sede: o.sede, cat: o.cat, marca: o.marca }; }) };
-  }
-
-  var op = opciones[0];
-  var info = { nombre: op.nombre, sede: op.sede, cat: op.cat };
-  if (op.marca === 'OK') { info.ok = true; info.ya = true; return info; }
-  if (op.marca === 'L') return { error: op.nombre + ' figura como lesionado hoy. Avisa a tu entrenador para que cambie la marca.' };
-
-  var hora = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'HH:mm');
-  try {
-    var celda = hojas[op.pid].getRange(op.row, op.col);
-    var prev = String(celda.getNote() || '').replace(/\n?Check-in QR \d{1,2}:\d{2}/g, '').trim();
-    celda.setNote((prev ? prev + '\n' : '') + 'Check-in QR ' + hora);
-  } catch (e) {}
-  var res = afGuardar_({ sede: op.sede, cat: op.cat, fecha: hoy, marcas: [{ row: op.row, marca: 'OK' }] });
-  if (res.error) return res;
-  info.ok = true; info.hora = hora;
-  return info;
-}
-
-/* Token del portal jugador → {email, dn (displayName = "RUT1|RUT2")} */
-function ciAuthJugador_(idToken) {
-  if (!idToken) return null;
-  var cache = CacheService.getScriptCache();
-  var ckey = 'citok_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken)).substring(0, 24);
-  var hit = cache.get(ckey);
-  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
-  try {
-    var res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + CI_API_KEY_JUG, {
-      method: 'post', contentType: 'application/json',
-      payload: JSON.stringify({ idToken: idToken }), muteHttpExceptions: true
-    });
-    if (res.getResponseCode() !== 200) return null;
-    var d = JSON.parse(res.getContentText());
-    if (!d.users || !d.users.length) return null;
-    var u = { email: String(d.users[0].email || '').toLowerCase().trim(), dn: String(d.users[0].displayName || '') };
-    if (!u.email) return null;
-    cache.put(ckey, JSON.stringify(u), 300);
-    return u;
-  } catch (e) { return null; }
-}
-
-function ciRutValido_(r) { return /^\d{7,8}[0-9K]$/.test(r); }
-
-/* RUTs de la cuenta: los del registro (displayName); si no hay, los de DATA FUTBOL con ese correo */
-function ciRutsCuenta_(u) {
-  var out = [], vistos = {};
-  String(u.dn || '').split(/[|,;]/).forEach(function (x) {
-    var r = afNormRut_(x);
-    if (ciRutValido_(r) && !vistos[r]) { vistos[r] = 1; out.push(r); }
-  });
-  if (out.length) return out;
-  var base = apLeerBase_();
-  for (var rut in base) {
-    if (base[rut].correos.indexOf(u.email) >= 0 && !vistos[rut]) { vistos[rut] = 1; out.push(rut); }
-  }
-  return out;
-}
-
-/* Nombres (DATA FUTBOL) de los RUT, para las listas sin RUT (FEMENINO) o con RUT roto (#REF!) */
-function ciNombres_(ruts) {
-  var cache = CacheService.getScriptCache(), out = {}, faltan = [];
-  ruts.forEach(function (r) { var n = cache.get('CIN|' + r); if (n) out[r] = n; else faltan.push(r); });
-  if (faltan.length) {
-    var base = {};
-    try { base = apLeerBase_(); } catch (e) {}
-    faltan.forEach(function (r) {
-      if (base[r] && base[r].nombre) { out[r] = base[r].nombre; cache.put('CIN|' + r, base[r].nombre, CI_TTL); }
-    });
-  }
-  return out;
-}
-
-function ciTxt_(s) {
-  return String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Z0-9]+/g, ' ').trim();
-}
-
-/* Mismo nombre: todas las palabras del nombre más corto (mín. 2) están en el más largo */
-function ciMismoNombre_(a, b) {
-  var ta = ciTxt_(a).split(' ').filter(function (w) { return w.length > 1; });
-  var tb = ciTxt_(b).split(' ').filter(function (w) { return w.length > 1; });
-  if (ta.length > tb.length) { var t = ta; ta = tb; tb = t; }
-  if (ta.length < 2) return false;
-  return ta.every(function (w) { return tb.indexOf(w) >= 0; });
-}
-
-function ciHoja_(id) {
-  var ss = SpreadsheetApp.openById(id);
-  var sh = ss.getSheetByName('ASISTENCIA');
-  if (sh) return sh;
-  var all = ss.getSheets();
-  for (var i = 0; i < all.length; i++) if (all[i].getName().trim().toUpperCase() === 'ASISTENCIA') return all[i];
-  return null;
-}
-
-/* Índice (en caché) de las listas de una sede: {l:[{sede,cat,id}], r:{rut:[li]}, n:[[li,nombre]]} */
-function ciIndice_(sede, forzar) {
   var qs = afNorm_(sede);
-  var key = 'CI1|' + (qs || 'TODAS');
-  var cache = CacheService.getScriptCache();
-  if (!forzar) {
-    var hit = cache.get(key);
-    if (hit) { try { return JSON.parse(hit); } catch (e) {} }
-  }
-  var listas = afLeerMaestra_().filter(function (x) {
+  return todas.filter(function (x) {
     var s = afNorm_(x.sede);
-    return !qs || CI_FIJAS_SIEMPRE[s] || s.indexOf(qs) >= 0;
+    return CI_FIJAS_SIEMPRE[s] || s.indexOf(qs) >= 0;
   });
-  var idx = { l: [], r: {}, n: [] };
-  listas.forEach(function (x) {
-    var li = idx.l.length;
-    idx.l.push({ sede: x.sede, cat: x.categoria, id: x.id });
-    try {
-      var sh = ciHoja_(x.id);
-      if (!sh) return;
-      var data = sh.getDataRange().getValues();
-      var L = afHdrLayout_(data);
-      if (L.hdr < 0) return;
-      for (var r = L.hdr + 1; r < data.length; r++) {
-        var nom = String(data[r][L.cNom] || '').trim();
-        if (!nom) continue;
-        var rut = L.cRut >= 0 ? afNormRut_(data[r][L.cRut]) : '';
-        if (ciRutValido_(rut)) (idx.r[rut] = idx.r[rut] || []).push(li);
-        else idx.n.push([li, ciTxt_(nom)]);
-      }
-    } catch (e) {}
-  });
-  try { cache.put(key, JSON.stringify(idx), CI_TTL); } catch (e) {}
-  return idx;
 }
 
-/* Listas donde aparece cada RUT de la cuenta (por RUT, o por nombre en filas sin RUT válido) */
-function ciCandidatos_(idx, ruts, getNombres) {
-  var out = [], vistos = {};
-  function add(li, rut, nombre) {
-    var k = li + '|' + rut;
-    if (vistos[k]) return;
-    vistos[k] = 1;
-    var x = idx.l[li];
-    out.push({ sede: x.sede, cat: x.cat, id: x.id, rut: rut, nombre: nombre });
-  }
-  ruts.forEach(function (rut) { (idx.r[rut] || []).forEach(function (li) { add(li, rut, ''); }); });
-  if (idx.n.length) {
-    var nm = getNombres();
-    ruts.forEach(function (rut) {
-      if (!nm[rut]) return;
-      idx.n.forEach(function (e) { if (ciMismoNombre_(nm[rut], e[1])) add(e[0], rut, nm[rut]); });
-    });
-  }
-  return out;
+/* Abre la lista y ubica la columna de HOY */
+function ciAbrir_(x) {
+  var sh = SpreadsheetApp.openById(x.id).getSheetByName('ASISTENCIA');
+  if (!sh) return { error: 'No se pudo abrir la lista. Avisa a tu entrenador.' };
+  var data = sh.getDataRange().getValues();
+  var L = afHdrLayout_(data);
+  if (L.hdr < 0) return { error: 'No se pudo leer la lista. Avisa a tu entrenador.' };
+  var hoy = afFechaKey_(new Date());
+  var col = afColumnaFecha_(data[L.hdr], hoy);
+  if (col < 0) return { error: 'Hoy no hay entrenamiento en ' + (x.sede === x.cat ? x.cat : x.sede + ' · ' + x.cat) + '. Revisa si elegiste bien tu categoría.', sinFecha: true };
+  return { sh: sh, data: data, L: L, hoy: hoy, col: col };
 }
 
-/* Fila (0-based) del jugador en la data fresca: por RUT, o por nombre si es único */
-function ciFila_(data, L, rut, nombre) {
-  if (L.cRut >= 0) {
-    for (var r = L.hdr + 1; r < data.length; r++) if (afNormRut_(data[r][L.cRut]) === rut) return r;
+function ciNombre_(v) { return String(v || '').replace(/\s+/g, ' ').trim(); }
+
+function ciLista_(t) {
+  var catCol = -1, h = t.data[t.L.hdr];
+  for (var c = 0; c < h.length; c++) if (String(h[c] || '').toUpperCase().indexOf('CATEG') >= 0) { catCol = c; break; }
+  var out = [];
+  for (var r = t.L.hdr + 1; r < t.data.length; r++) {
+    var nom = ciNombre_(t.data[r][t.L.cNom]);
+    if (!nom || nom.charAt(0) === '#') continue;            // fila vacía o fórmula rota
+    out.push({ row: r + 1, nombre: nom, sub: catCol >= 0 ? ciNombre_(t.data[r][catCol]) : '',
+               ok: String(t.data[r][t.col] || '').trim().toUpperCase() === 'OK' });
   }
-  if (!nombre) return -1;
-  var hall = -1;
-  for (var q = L.hdr + 1; q < data.length; q++) {
-    var rq = L.cRut >= 0 ? afNormRut_(data[q][L.cRut]) : '';
-    if (ciRutValido_(rq)) continue;                      // esa fila es de otro RUT
-    if (ciMismoNombre_(nombre, data[q][L.cNom])) { if (hall >= 0) return -1; hall = q; }
+  return { ok: true, fecha: t.hoy, jugadores: out };
+}
+
+function ciMarcar_(x, t, body) {
+  var nombre = ciNombre_(body.nombre), r = parseInt(body.row, 10) - 1;
+  if (!nombre) return { error: 'Falta el nombre.' };
+  // La fila debe seguir siendo la de ese nombre; si la planilla se movió, se busca por nombre (único)
+  if (!(r > t.L.hdr && r < t.data.length && ciNombre_(t.data[r][t.L.cNom]) === nombre)) {
+    r = -1;
+    for (var q = t.L.hdr + 1; q < t.data.length; q++) {
+      if (ciNombre_(t.data[q][t.L.cNom]) === nombre) { if (r >= 0) { r = -1; break; } r = q; }
+    }
+    if (r < 0) return { error: 'La lista cambió. Vuelve a cargarla e inténtalo de nuevo.' };
   }
-  return hall;
+  var info = { ok: true, nombre: nombre, sede: x.sede, cat: x.cat };
+  var marca = String(t.data[r][t.col] || '').trim().toUpperCase();
+  if (marca === 'OK') { info.ya = true; return info; }
+  if (marca === 'L') return { error: 'Habla con tu entrenador para que te marque presente.' };
+
+  var res = afGuardar_({ sede: x.sede, cat: x.cat, fecha: t.hoy, marcas: [{ row: r + 1, marca: 'OK' }] });
+  if (res.error) return { error: 'No se pudo guardar. Avisa a tu entrenador.' };
+  info.hora = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'HH:mm');
+  try {
+    var celda = t.sh.getRange(r + 1, t.col + 1);
+    var prev = String(celda.getNote() || '').replace(/\n?Check-in QR \d{1,2}:\d{2}/g, '').trim();
+    celda.setNote((prev ? prev + '\n' : '') + 'Check-in QR ' + info.hora);
+  } catch (e) {}
+  return info;
 }
 
 /* Hora del check-in QR guardada en la nota de la celda ('' si no hay) */
 function ciHoraQR_(nota) {
   var m = /Check-in QR (\d{1,2}:\d{2})/.exec(String(nota || ''));
   return m ? m[1] : '';
-}
-
-/* Prueba desde el editor: simula el check-in de un RUT sin escribir nada. */
-function ciSimular() {
-  var RUT = '', SEDE = 'LAS CONDES';   // ← completar
-  var ruts = [afNormRut_(RUT)];
-  var idx = ciIndice_(SEDE, true);
-  Logger.log('Listas: ' + idx.l.map(function (x) { return x.sede + ' · ' + x.cat; }).join(' | '));
-  Logger.log('RUTs indexados: ' + Object.keys(idx.r).length + ' · filas sin RUT: ' + idx.n.length);
-  Logger.log('Candidatos: ' + JSON.stringify(ciCandidatos_(idx, ruts, function () { return ciNombres_(ruts); })
-    .map(function (c) { return c.sede + ' · ' + c.cat; })));
 }
