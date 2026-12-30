@@ -43,7 +43,7 @@ function doPost(e) {
   try {
     var body = {};
     try { body = JSON.parse(e.postData.contents); } catch (x) { return afOut_({ error: 'JSON inválido' }); }
-    if (/^qr(listas|lista|marcar)$/.test(body.action)) return afOut_(ciPublico_(body));   // jugador con el QR (sin sesión, con clave de sede)
+    if (/^qr(rut|marcar|nuevo)$/.test(body.action)) return afOut_(ciPublico_(body));   // jugador con el QR (sin sesión, con clave de sede)
     var email = afAuth_(body.idToken);
     if (!email) return afOut_({ error: 'No autorizado' });
     if (body.action === 'save') return afOut_(afGuardar_(body));
@@ -1010,16 +1010,15 @@ function afSrCitGuardar_(body) {
 }
 
 /* ═══════════ JUGADORES NO INSCRITOS ═══════════ */
-function afNoInscrito_(body) {
+function afHojaNoInscritos_() {
   var ss = SpreadsheetApp.openById('1QAnU6YZzSW9CYN9xvo8IgX3790NTWLsc4YZw01isMSA');
-  var all = ss.getSheets(), sh = null;
-  for (var i = 0; i < all.length; i++) { if (all[i].getSheetId() === 1368402664) { sh = all[i]; break; } }
-  if (!sh) {
-    for (var j = 0; j < all.length; j++) {
-      var n = all[j].getName().toUpperCase();
-      if (n.indexOf('NO INSCRIT') >= 0) { sh = all[j]; break; }
-    }
-  }
+  var all = ss.getSheets();
+  for (var i = 0; i < all.length; i++) if (all[i].getSheetId() === 1368402664) return all[i];
+  for (var j = 0; j < all.length; j++) if (all[j].getName().toUpperCase().indexOf('NO INSCRIT') >= 0) return all[j];
+  return null;
+}
+function afNoInscrito_(body) {
+  var sh = afHojaNoInscritos_();
   if (!sh) return { error: 'No encontré la pestaña JUGADORES NO INSCRITOS' };
   sh.appendRow([
     body.nombre || '', body.ano || '', body.categoria || '',
@@ -1768,19 +1767,23 @@ function apVerCola() {
 }
 
 /* ═══════════ CHECK-IN CON QR (QR fijo impreso en la entrada de cada sede) ═══════════
-   El jugador escanea el QR → jugadoraccionfutbol.cl/checkin.html?sede=XXX&k=CLAVE → elige su
-   categoría → busca su nombre en la lista de HOY → lo toca y queda OK. SIN iniciar sesión.
+   El jugador escanea el QR → jugadoraccionfutbol.cl/checkin.html?sede=XXX&k=CLAVE → escribe su
+   RUT → ve su nombre → presiona que asistió y queda OK. SIN iniciar sesión.
    Acciones públicas (POST), protegidas por la clave secreta de la sede que va en el QR:
-     {action:'qrlistas', sede, k}                       → {ok, listas:[{id,sede,cat}]}
-     {action:'qrlista',  sede, k, lista}                → {ok, fecha, jugadores:[{row,nombre,sub,ok}]}
-     {action:'qrmarcar', sede, k, lista, row, nombre}   → {ok, nombre, sede, cat, hora} | {ok, ya:true}
-   Hacia afuera solo salen NOMBRES y si está presente: nunca RUT, teléfonos ni marcas J/L.
+     {action:'qrrut',    sede, k, rut}         → {ok, nombre, listas:[{id,sede,cat,ok}]}
+                                                 {noEsta:true, registrado} si no está en ninguna lista de la sede
+     {action:'qrmarcar', sede, k, rut, lista}  → {ok, nombre, sede, cat, hora} | {ok, ya:true}
+     {action:'qrnuevo',  sede, k, rut, nombre, apellido1, apellido2, telJug, ano, apoderado, telApo}
+                                               → {ok} (queda en JUGADORES NO INSCRITOS) | {ok, ya:true}
+   Hacia afuera solo sale el nombre del RUT consultado: nunca la lista, teléfonos ni marcas J/L.
+   Si la planilla no tiene bien el RUT, se busca el nombre en DATA FUTBOL y se cruza por nombre (único).
    Solo escribe OK, solo en la columna de HOY, y usa afGuardar_ (mismo efecto que el entrenador:
    borra L futuras, correo PRO, sync). Deja la nota "Check-in QR HH:mm" en la celda.
    Las claves las pide el entrenador (con sesión) desde qr-checkin.html: ?action=qrclaves&sedes=A|B.
    Si un QR se filtra: ejecutar ciCambiarClaves() en el editor y volver a imprimir los afiches. */
-var CI_FIJAS_SIEMPRE = { 'PROYECCION': 1, 'PROELITE': 1, 'FEMENINO': 1 };  // entrenan en varias canchas
-var CI_PROP          = 'CI_QR_SECRETO';
+var CI_PROP = 'CI_QR_SECRETO';
+var CI_TTL  = 21600;   // 6 h de caché del índice de RUT por sede
+var CI_VIEJO = 120;    // si un RUT no aparece, el índice se rehace solo si tiene más de 2 min
 
 /* Clave de una sede (HMAC del secreto del proyecto). crear=true solo desde acciones con sesión. */
 function ciClave_(sede, crear) {
@@ -1813,21 +1816,22 @@ function ciCambiarClaves() {
 function ciPublico_(body) {
   var clave = ciClave_(body.sede, false);
   if (!clave || String(body.k || '') !== clave) return { error: 'Este código QR ya no es válido. Avisa a tu entrenador.' };
-  var listas = ciListas_(body.sede);
-  if (body.action === 'qrlistas') {
-    return { ok: true, listas: listas.map(function (x) { return { id: x.sede + '||' + x.cat, sede: x.sede, cat: x.cat }; }) };
+  var rut = ciDoc_(body.rut);
+  if (!rut) return { error: 'Escribe tu RUT completo, con dígito verificador.' };
+  var b = ciBuscar_(body.sede, rut);
+  if (body.action === 'qrnuevo') return b.listas.length ? { error: 'Ya estás en la lista. Escanea el QR de nuevo y escribe tu RUT.' } : ciNuevo_(body, rut);
+  if (!b.listas.length) return { error: 'No te encuentras en la lista de asistencia de ' + body.sede + '.', noEsta: true, registrado: ciRegistradoSeguro_(rut) };
+  if (body.action === 'qrrut') return ciVerRut_(b, rut);
+  if (body.action === 'qrmarcar') {
+    for (var i = 0; i < b.listas.length; i++) {
+      if (b.listas[i].sede + '||' + b.listas[i].cat === body.lista) return ciMarcar_(b.listas[i], rut, b.nombre);
+    }
+    return { error: 'No estás en esa lista. Escanea el QR de nuevo.' };
   }
-  var x = null;
-  for (var i = 0; i < listas.length; i++) if (listas[i].sede + '||' + listas[i].cat === body.lista) { x = listas[i]; break; }
-  if (!x) return { error: 'Esa categoría no está en esta sede.' };
-  var t = ciAbrir_(x);
-  if (t.error) return t;
-  if (body.action === 'qrlista') return ciLista_(t);
-  if (body.action === 'qrmarcar') return ciMarcar_(x, t, body);
   return { error: 'action no reconocida' };
 }
 
-/* Listas que se ofrecen en una sede (la LISTA MAESTRA queda 10 min en caché) */
+/* Listas de una sede: SOLO las que llevan esa sede en la LISTA MAESTRA (la maestra queda 10 min en caché) */
 function ciListas_(sede) {
   var cache = CacheService.getScriptCache(), todas = null, hit = cache.get('CIMAESTRA');
   if (hit) { try { todas = JSON.parse(hit); } catch (e) {} }
@@ -1836,65 +1840,215 @@ function ciListas_(sede) {
     try { cache.put('CIMAESTRA', JSON.stringify(todas), 600); } catch (e) {}
   }
   var qs = afNorm_(sede);
-  return todas.filter(function (x) {
-    var s = afNorm_(x.sede);
-    return CI_FIJAS_SIEMPRE[s] || s.indexOf(qs) >= 0;
-  });
-}
-
-/* Abre la lista y ubica la columna de HOY */
-function ciAbrir_(x) {
-  var sh = SpreadsheetApp.openById(x.id).getSheetByName('ASISTENCIA');
-  if (!sh) return { error: 'No se pudo abrir la lista. Avisa a tu entrenador.' };
-  var data = sh.getDataRange().getValues();
-  var L = afHdrLayout_(data);
-  if (L.hdr < 0) return { error: 'No se pudo leer la lista. Avisa a tu entrenador.' };
-  var hoy = afFechaKey_(new Date());
-  var col = afColumnaFecha_(data[L.hdr], hoy);
-  if (col < 0) return { error: 'Hoy no hay entrenamiento en ' + (x.sede === x.cat ? x.cat : x.sede + ' · ' + x.cat) + '. Revisa si elegiste bien tu categoría.', sinFecha: true };
-  return { sh: sh, data: data, L: L, hoy: hoy, col: col };
+  return todas.filter(function (x) { return afNorm_(x.sede).indexOf(qs) >= 0; });
 }
 
 function ciNombre_(v) { return String(v || '').replace(/\s+/g, ' ').trim(); }
 
-function ciLista_(t) {
-  var catCol = -1, h = t.data[t.L.hdr];
-  for (var c = 0; c < h.length; c++) if (String(h[c] || '').toUpperCase().indexOf('CATEG') >= 0) { catCol = c; break; }
-  var out = [];
-  for (var r = t.L.hdr + 1; r < t.data.length; r++) {
-    var nom = ciNombre_(t.data[r][t.L.cNom]);
-    if (!nom || nom.charAt(0) === '#') continue;            // fila vacía o fórmula rota
-    out.push({ row: r + 1, nombre: nom, sub: catCol >= 0 ? ciNombre_(t.data[r][catCol]) : '',
-               ok: String(t.data[r][t.col] || '').trim().toUpperCase() === 'OK' });
-  }
-  return { ok: true, fecha: t.hoy, jugadores: out };
+/* RUT o documento limpio: solo letras y números, sin ceros a la izquierda ('' si no parece documento) */
+function ciDoc_(v) {
+  var d = String(v || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/^0+/, '');
+  return d.replace(/\D/g, '').length >= 5 && d.length <= 15 ? d : '';
 }
 
-function ciMarcar_(x, t, body) {
-  var nombre = ciNombre_(body.nombre), r = parseInt(body.row, 10) - 1;
-  if (!nombre) return { error: 'Falta el nombre.' };
-  // La fila debe seguir siendo la de ese nombre; si la planilla se movió, se busca por nombre (único)
-  if (!(r > t.L.hdr && r < t.data.length && ciNombre_(t.data[r][t.L.cNom]) === nombre)) {
-    r = -1;
-    for (var q = t.L.hdr + 1; q < t.data.length; q++) {
-      if (ciNombre_(t.data[q][t.L.cNom]) === nombre) { if (r >= 0) { r = -1; break; } r = q; }
-    }
-    if (r < 0) return { error: 'La lista cambió. Vuelve a cargarla e inténtalo de nuevo.' };
-  }
-  var info = { ok: true, nombre: nombre, sede: x.sede, cat: x.cat };
-  var marca = String(t.data[r][t.col] || '').trim().toUpperCase();
-  if (marca === 'OK') { info.ya = true; return info; }
-  if (marca === 'L') return { error: 'Habla con tu entrenador para que te marque presente.' };
+/* ¿RUT chileno con dígito verificador correcto? */
+function ciRutOk_(d) {
+  if (!/^\d{7,8}[0-9K]$/.test(d)) return false;
+  var s = 0, m = 2;
+  for (var i = d.length - 2; i >= 0; i--) { s += (+d.charAt(i)) * m; m = m === 7 ? 2 : m + 1; }
+  var v = 11 - s % 11;
+  return d.slice(-1) === (v === 11 ? '0' : v === 10 ? 'K' : String(v));
+}
 
-  var res = afGuardar_({ sede: x.sede, cat: x.cat, fecha: t.hoy, marcas: [{ row: r + 1, marca: 'OK' }] });
+function ciPalabras_(s) {
+  return String(s || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(function (w) { return w.length > 1; });
+}
+
+/* Mismo nombre: todas las palabras del nombre más corto (mín. 2) están en el más largo */
+function ciMismoNombre_(a, b) {
+  var ta = ciPalabras_(a), tb = ciPalabras_(b);
+  if (ta.length > tb.length) { var t = ta; ta = tb; tb = t; }
+  return ta.length >= 2 && ta.every(function (w) { return tb.indexOf(w) >= 0; });
+}
+
+/* Índice (en caché) de una sede: {t, l:[lista], r:{rut:{n:nombre, l:[li]}}, n:[[li, nombre]] = filas sin RUT correcto} */
+function ciIndice_(sede, maxSeg) {
+  var cache = CacheService.getScriptCache(), key = 'CI2|' + afNorm_(sede);
+  var leer = function () {
+    try { var x = JSON.parse(cache.get(key)); return x && Date.now() - x.t < maxSeg * 1000 ? x : null; } catch (e) { return null; }
+  };
+  var idx = leer();
+  if (idx) return idx;
+  // Si llegan varios jugadores juntos, uno arma el índice y los demás lo esperan. Aviso en caché y no
+  // LockService: ese candado lo usa la cola de correos PRO y no hay que retrasarla.
+  for (var i = 0; i < 12 && cache.get(key + '|armando'); i++) {
+    Utilities.sleep(1500);
+    idx = leer();
+    if (idx) return idx;
+  }
+  cache.put(key + '|armando', '1', 30);
+  try {
+    idx = { t: Date.now(), l: [], r: {}, n: [] };
+    var completo = true;
+    ciListas_(sede).forEach(function (x) {
+      var li = idx.l.length;
+      idx.l.push(x);
+      try {
+        var sh = SpreadsheetApp.openById(x.id).getSheetByName('ASISTENCIA');
+        var data = sh.getRange(1, 1, sh.getLastRow(), 2).getValues();
+        var L = afHdrLayout_(data);
+        if (L.hdr < 0) { completo = false; return; }
+        for (var r = L.hdr + 1; r < data.length; r++) {
+          var nom = ciNombre_(data[r][L.cNom]);
+          if (!nom || nom.charAt(0) === '#') continue;            // fila vacía o fórmula rota
+          var doc = L.cRut >= 0 ? ciDoc_(data[r][L.cRut]) : '';
+          if (doc) {
+            var e = idx.r[doc] || (idx.r[doc] = { n: nom, l: [] });
+            if (e.l.indexOf(li) < 0) e.l.push(li);
+          }
+          if (!ciRutOk_(doc)) idx.n.push([li, nom]);
+        }
+      } catch (e) { completo = false; }
+    });
+    // Si alguna planilla no abrió, el índice sirve solo un rato
+    try { cache.put(key, JSON.stringify(idx), completo ? CI_TTL : 60); } catch (e) {}
+    return idx;
+  } finally { cache.remove(key + '|armando'); }
+}
+
+/* Nombre en DATA FUTBOL de un RUT ('' si no está) */
+function ciNombreDF_(rut) {
+  var cache = CacheService.getScriptCache(), hit = cache.get('CIN2|' + rut);
+  if (hit) return hit === '-' ? '' : hit;
+  var nom = '';
+  try {
+    var base = apLeerBase_();
+    for (var k in base) if (ciDoc_(k) === rut) { nom = ciNombre_(base[k].nombre); break; }
+  } catch (e) { return ''; }
+  cache.put('CIN2|' + rut, nom || '-', nom ? CI_TTL : 600);
+  return nom;
+}
+
+/* Listas de la sede donde está el RUT: {nombre, listas:[{sede,cat,id}]} */
+function ciBuscar_(sede, rut) {
+  var res = ciEnIndice_(ciIndice_(sede, CI_TTL), rut);
+  return res.listas.length ? res : ciEnIndice_(ciIndice_(sede, CI_VIEJO), rut);   // ¿jugador recién agregado?
+}
+function ciEnIndice_(idx, rut) {
+  var e = idx.r[rut], lis = e ? e.l.slice() : [], nombre = e ? e.n : '';
+  if (idx.n.length) {
+    if (!nombre && ciRutOk_(rut)) nombre = ciNombreDF_(rut);
+    if (nombre) {
+      var veces = {};
+      idx.n.forEach(function (x) { if (ciMismoNombre_(nombre, x[1])) veces[x[0]] = (veces[x[0]] || 0) + 1; });
+      for (var li in veces) if (veces[li] === 1 && lis.indexOf(+li) < 0) lis.push(+li);
+    }
+  }
+  return { nombre: nombre, listas: lis.map(function (i) { return idx.l[i]; }) };
+}
+
+/* Abre la lista y ubica la columna de HOY y la fila del jugador (siempre en la planilla fresca) */
+function ciAbrir_(x, rut, nombre) {
+  var sh = SpreadsheetApp.openById(x.id).getSheetByName('ASISTENCIA');
+  if (!sh) return null;
+  var data = sh.getDataRange().getValues();
+  var L = afHdrLayout_(data);
+  if (L.hdr < 0) return null;
+  var hoy = afFechaKey_(new Date());
+  var col = afColumnaFecha_(data[L.hdr], hoy);
+  if (col < 0) return { sinFecha: true };
+  var fila = -1, porNombre = [];
+  for (var r = L.hdr + 1; r < data.length; r++) {
+    var nom = ciNombre_(data[r][L.cNom]);
+    if (!nom || nom.charAt(0) === '#') continue;
+    var doc = L.cRut >= 0 ? ciDoc_(data[r][L.cRut]) : '';
+    if (doc === rut) { fila = r; break; }
+    if (!ciRutOk_(doc) && ciMismoNombre_(nombre, nom)) porNombre.push(r);
+  }
+  if (fila < 0 && porNombre.length === 1) fila = porNombre[0];
+  if (fila < 0) return null;
+  return { sh: sh, hoy: hoy, col: col, fila: fila, nombre: ciNombre_(data[fila][L.cNom]),
+           marca: String(data[fila][col] || '').trim().toUpperCase() };
+}
+
+/* Nombre del jugador y sus listas que entrenan HOY */
+function ciVerRut_(b, rut) {
+  var nombre = '', listas = [], sinFecha = [];
+  b.listas.forEach(function (x) {
+    var t = ciAbrir_(x, rut, b.nombre);
+    if (!t) return;
+    if (t.sinFecha) { sinFecha.push(x.cat); return; }
+    nombre = nombre || t.nombre;
+    listas.push({ id: x.sede + '||' + x.cat, sede: x.sede, cat: x.cat, ok: t.marca === 'OK' });
+  });
+  if (listas.length) return { ok: true, nombre: nombre, listas: listas };
+  if (sinFecha.length) return { error: 'Hoy no hay entrenamiento en tu categoría (' + sinFecha.join(', ') + '). Avisa a tu entrenador.', sinFecha: true };
+  return { error: 'La lista cambió. Inténtalo de nuevo en unos minutos o avisa a tu entrenador.' };
+}
+
+function ciMarcar_(x, rut, nombre) {
+  var t = ciAbrir_(x, rut, nombre);
+  if (!t) return { error: 'La lista cambió. Inténtalo de nuevo en unos minutos o avisa a tu entrenador.' };
+  if (t.sinFecha) return { error: 'Hoy no hay entrenamiento en ' + x.cat + '. Avisa a tu entrenador.' };
+  var info = { ok: true, nombre: t.nombre, sede: x.sede, cat: x.cat };
+  if (t.marca === 'OK') { info.ya = true; return info; }
+  if (t.marca === 'L') return { error: 'Habla con tu entrenador para que te marque presente.' };
+
+  var res = afGuardar_({ sede: x.sede, cat: x.cat, fecha: t.hoy, marcas: [{ row: t.fila + 1, marca: 'OK' }] });
   if (res.error) return { error: 'No se pudo guardar. Avisa a tu entrenador.' };
   info.hora = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'HH:mm');
   try {
-    var celda = t.sh.getRange(r + 1, t.col + 1);
+    var celda = t.sh.getRange(t.fila + 1, t.col + 1);
     var prev = String(celda.getNote() || '').replace(/\n?Check-in QR \d{1,2}:\d{2}/g, '').trim();
     celda.setNote((prev ? prev + '\n' : '') + 'Check-in QR ' + info.hora);
   } catch (e) {}
   return info;
+}
+
+/* ── Jugador que no está en la lista: deja sus datos en JUGADORES NO INSCRITOS ──
+   A-F son las columnas de siempre (las llena también la app del entrenador); G-J las agrega el QR. */
+var CI_NI_COLS = ['RUT', 'TELEFONO JUGADOR', 'NOMBRE APODERADO', 'FECHA REGISTRO QR'];   // G, H, I, J
+
+function ciYaRegistrado_(sh, rut) {
+  if (!sh || sh.getLastRow() < 2) return false;
+  return sh.getRange(2, 7, sh.getLastRow() - 1, 1).getValues().some(function (f) { return ciDoc_(f[0]) === rut; });
+}
+
+/* Igual, pero si la planilla no abre se ofrece el formulario en vez de mostrar un error */
+function ciRegistradoSeguro_(rut) { try { return ciYaRegistrado_(afHojaNoInscritos_(), rut); } catch (e) { return false; } }
+
+/* Texto que llega de un formulario público: una línea, corto y sin que la planilla lo tome como fórmula */
+function ciTexto_(v) { return ciNombre_(String(v || '').replace(/[\u0000-\u001f<>]/g, ' ')).replace(/^[=+\-@'\s]+/, '').substring(0, 60).trim().toUpperCase(); }
+
+/* Teléfono solo con números; los chilenos quedan como 9XXXXXXXX ('' si no es válido) */
+function ciFono_(v) {
+  var d = String(v || '').replace(/\D/g, '').replace(/^0+/, '');
+  if (/^56\d{9}$/.test(d)) d = d.substring(2);
+  return d.length >= 9 && d.length <= 15 ? d : '';
+}
+
+function ciNuevo_(body, rut) {
+  if (/^\d{7,8}[0-9K]$/.test(rut) && !ciRutOk_(rut)) return { error: 'Ese RUT no es correcto. Revisa los números y el dígito verificador.' };
+  var nom = ciTexto_(body.nombre), ap1 = ciTexto_(body.apellido1), ap2 = ciTexto_(body.apellido2), apo = ciTexto_(body.apoderado);
+  var telJ = ciFono_(body.telJug), telA = ciFono_(body.telApo), ano = parseInt(body.ano, 10);
+  if (!nom || !ap1 || !ap2 || !apo) return { error: 'Completa todos los datos.' };
+  if (!telJ || !telA) return { error: 'Revisa los teléfonos: deben tener 9 números.' };
+  if (!(ano >= 1940 && ano <= new Date().getFullYear() - 2)) return { error: 'Revisa el año de nacimiento.' };
+
+  var sh = afHojaNoInscritos_();
+  if (!sh) return { error: 'No se pudo guardar. Avisa a tu entrenador.' };
+  if (ciYaRegistrado_(sh, rut)) return { ok: true, ya: true };
+
+  // Tope por sede y hora, por si alguien abusa del formulario
+  var cache = CacheService.getScriptCache(), ck = 'CINUEVO|' + afNorm_(body.sede), van = parseInt(cache.get(ck), 10) || 0;
+  if (van >= 100) return { error: 'Hay muchos registros en este momento. Avisa a tu entrenador.' };
+  cache.put(ck, String(van + 1), 3600);
+
+  if (!String(sh.getRange(1, 7).getValue() || '').trim()) sh.getRange(1, 7, 1, CI_NI_COLS.length).setValues([CI_NI_COLS]);
+  sh.appendRow([nom + ' ' + ap1 + ' ' + ap2, ano, '', ciNombre_(body.sede).toUpperCase(), telA, 'REGISTRO QR',
+                ciRutOk_(rut) ? rut.slice(0, -1) + '-' + rut.slice(-1) : rut, telJ, apo, new Date()]);
+  return { ok: true };
 }
 
 /* Hora del check-in QR guardada en la nota de la celda ('' si no hay) */
