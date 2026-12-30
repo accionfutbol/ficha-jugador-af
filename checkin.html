@@ -23,19 +23,18 @@ body{background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-se
 .btn{width:100%;padding:16px;border:none;border-radius:12px;background:var(--pink);color:#fff;font-family:'Oswald';font-weight:700;font-size:16px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;margin-top:14px}
 .btn.verde{background:var(--ok);color:#04231a;margin-top:20px}
 .btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
-.cats{display:grid;gap:10px;margin-top:18px}
-.cat{width:100%;min-height:58px;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:12px 18px;color:var(--ink);cursor:pointer;font-family:'Oswald';font-weight:600;font-size:19px;letter-spacing:.03em;text-align:left;text-transform:uppercase}
-.cat:active,.jug:active{border-color:var(--pink)}
-.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.head .t{text-align:left}
-.link{background:none;border:none;color:var(--pink);font:600 13px 'Inter';cursor:pointer;padding:10px 0;white-space:nowrap}
-.busca{position:sticky;top:0;background:var(--bg);padding:6px 0 12px;z-index:2}
-input{width:100%;background:var(--panel2);border:1.5px solid var(--line);border-radius:12px;color:var(--ink);font-size:16px;padding:14px;outline:none;font-family:inherit}
+.btn:disabled{opacity:.45}
+.cats{display:grid;margin-top:8px}
+label{display:block;font-size:14px;color:var(--muted);margin-bottom:10px}
+input{width:100%;background:var(--panel2);border:1.5px solid var(--line);border-radius:12px;color:var(--ink);font:700 24px 'Oswald';letter-spacing:.05em;text-align:center;padding:16px 14px;outline:none}
 input:focus{border-color:var(--pink)}
-.jug{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;text-align:left;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:8px;color:var(--ink);cursor:pointer;font:600 15px/1.3 'Inter'}
-.jug small{display:block;font-weight:500;font-size:12px;color:var(--muted);margin-top:2px}
-.jug.done{border-color:rgba(39,194,129,.45);cursor:default}
-.tag{flex-shrink:0;font-family:'Oswald';font-weight:700;font-size:14px;color:#04231a;background:var(--ok);border-radius:8px;padding:5px 11px}
+.campos{text-align:left;margin-top:18px}
+.campos label{margin:14px 0 6px;color:var(--ink);font-weight:600}
+.campos input{font:500 16px 'Inter';letter-spacing:0;text-align:left;padding:14px}
+.campos input[readonly]{color:var(--muted)}
+.campos input.mal{border-color:var(--red)}
+.aviso{color:var(--red);font-size:14px;line-height:1.4;margin-top:10px}
+.nota{color:var(--muted);font-size:12.5px;line-height:1.45;margin-top:14px}
 .spin{width:44px;height:44px;border:4px solid var(--line);border-top-color:var(--pink);border-radius:50%;margin:6px auto 14px;animation:sp .9s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hidden{display:none !important}
@@ -48,27 +47,48 @@ input:focus{border-color:var(--pink)}
 
   <div class="card" id="v-load"><div class="spin"></div><div class="s" id="load-txt">Cargando…</div></div>
 
-  <div class="hidden" id="v-cats">
-    <div class="t">Elige tu categoría</div>
-    <div class="cats" id="cats"></div>
-  </div>
-
-  <div class="hidden" id="v-lista">
-    <div class="head">
-      <div class="t" id="lista-tit"></div>
-      <button class="link" id="btn-cat">Cambiar categoría</button>
-    </div>
-    <div class="busca"><input type="search" id="q" placeholder="Busca tu nombre" aria-label="Busca tu nombre" autocomplete="off"></div>
-    <div id="jugs"></div>
-  </div>
+  <form class="card hidden" id="v-rut" novalidate>
+    <div class="t" style="margin-bottom:14px">Marca tu asistencia</div>
+    <label for="rut">Escribe el RUT del jugador</label>
+    <input id="rut" placeholder="12.345.678-9" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20" enterkeyhint="go">
+    <div class="aviso hidden" id="rut-err" role="alert"></div>
+    <button class="btn" id="btn-rut">Continuar</button>
+    <div class="nota">Si no tienes RUT, escribe el número de documento con que te inscribiste.</div>
+  </form>
 
   <div class="card hidden" id="v-conf">
-    <div class="s" style="margin:0 0 8px">¿Eres tú?</div>
+    <div class="s" style="margin:0 0 8px">Hola</div>
     <div class="t" id="conf-nom"></div>
     <div class="s" id="conf-lugar"></div>
-    <button class="btn verde" id="btn-si">Sí, estoy presente</button>
-    <button class="btn ghost" id="btn-no">No, volver a la lista</button>
+    <div class="cats" id="conf-listas"></div>
+    <button class="btn ghost" id="btn-no">No soy yo, cambiar RUT</button>
   </div>
+
+  <form class="card hidden" id="v-nuevo" novalidate>
+    <div class="t">No te encuentras en la lista de asistencia</div>
+    <div class="s">Completa estos datos para que Acción Fútbol te agregue.</div>
+    <div class="campos">
+      <label for="n-rut" style="margin-top:0">RUT del jugador</label>
+      <input id="n-rut" readonly>
+      <label for="n-nombre">Nombre</label>
+      <input id="n-nombre" autocomplete="off" autocapitalize="words" maxlength="60">
+      <label for="n-apellido1">Primer apellido</label>
+      <input id="n-apellido1" autocomplete="off" autocapitalize="words" maxlength="60">
+      <label for="n-apellido2">Segundo apellido</label>
+      <input id="n-apellido2" autocomplete="off" autocapitalize="words" maxlength="60">
+      <label for="n-telJug">Teléfono del jugador</label>
+      <input id="n-telJug" type="tel" inputmode="tel" autocomplete="off" placeholder="9 1234 5678" maxlength="20">
+      <label for="n-ano">Año de nacimiento del jugador</label>
+      <input id="n-ano" inputmode="numeric" autocomplete="off" placeholder="2012" maxlength="4">
+      <label for="n-apoderado">Nombre del apoderado</label>
+      <input id="n-apoderado" autocomplete="off" autocapitalize="words" maxlength="60">
+      <label for="n-telApo">Teléfono del apoderado</label>
+      <input id="n-telApo" type="tel" inputmode="tel" autocomplete="off" placeholder="9 1234 5678" maxlength="20">
+    </div>
+    <div class="aviso hidden" id="n-err" role="alert"></div>
+    <button class="btn" id="btn-nuevo">Enviar mis datos</button>
+    <button class="btn ghost" type="button" id="btn-n-rut">Me equivoqué de RUT</button>
+  </form>
 
   <div class="card hidden" id="v-res">
     <div class="big" id="res-ico"></div>
@@ -83,21 +103,35 @@ const API_ASIS = 'https://script.google.com/macros/s/AKfycbwa53UNt6Q1MmxCt9g8EGB
 const $ = id => document.getElementById(id);
 const QS = new URLSearchParams(location.search);
 const SEDE = (QS.get('sede')||'').trim(), K = (QS.get('k')||'').trim();
-const MEM = 'af_checkin_cat_' + SEDE;            // recuerda la categoría del último check-in
-let LISTAS = [], ACTUAL = null, JUGS = [], ELEGIDO = null;
+let RUT = '';
 
 if (SEDE) $('sede-tit').textContent = SEDE;
 
-function esc(s){ return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function plano(s){ return String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
-function lugar(x){ return x.sede===x.cat ? x.cat : (plano(x.sede).includes(plano(SEDE)) ? x.cat : x.sede+' · '+x.cat); }
-function ver(id){ ['v-load','v-cats','v-lista','v-conf','v-res'].forEach(v=>$(v).classList.toggle('hidden', v!==id)); window.scrollTo(0,0); }
+function ver(id){ ['v-load','v-rut','v-conf','v-nuevo','v-res'].forEach(v=>$(v).classList.toggle('hidden', v!==id)); window.scrollTo(0,0); }
 function cargando(t){ $('load-txt').textContent=t; ver('v-load'); }
-function leerMem(){ try{ return localStorage.getItem(MEM)||''; }catch(e){ return ''; } }
-function guardarMem(v){ try{ localStorage.setItem(MEM,v); }catch(e){} }
+function lugar(x){ return x.cat===SEDE ? SEDE : SEDE+' · '+x.cat; }
+
+/* RUT: 12.345.678-K mientras se escribe; otros documentos quedan tal cual */
+function limpio(v){ return String(v||'').toUpperCase().replace(/[^0-9A-Z]/g,''); }
+function formato(v){
+  const d = limpio(v);
+  if(!/^\d{1,8}[0-9K]$/.test(d)) return d;
+  return d.slice(0,-1).replace(/\B(?=(\d{3})+$)/g,'.')+'-'+d.slice(-1);
+}
+function dvMalo(d){
+  if(!/^\d{7,8}[0-9K]$/.test(d)) return false;
+  let s=0, m=2;
+  for(let i=d.length-2;i>=0;i--){ s+=(+d[i])*m; m = m===7?2:m+1; }
+  const v=11-s%11;
+  return d.slice(-1)!==(v===11?'0':v===10?'K':String(v));
+}
+function pedirRut(aviso){
+  $('rut-err').textContent = aviso||''; $('rut-err').classList.toggle('hidden', !aviso);
+  ver('v-rut'); $('rut').focus();
+}
 
 async function api(action, extra){
-  const res = await fetch(API_ASIS, { method:'POST', body: JSON.stringify(Object.assign({ action, sede:SEDE, k:K }, extra||{})) });
+  const res = await fetch(API_ASIS, { method:'POST', body: JSON.stringify(Object.assign({ action, sede:SEDE, k:K, rut:RUT }, extra||{})) });
   return await res.json();
 }
 function resultado(tipo, tit, sub, boton, alTocar){
@@ -112,50 +146,82 @@ function resultado(tipo, tit, sub, boton, alTocar){
 }
 function sinConexion(reintentar){ resultado('err','Sin conexión','Revisa tu internet e inténtalo de nuevo.','Reintentar',reintentar); }
 
-async function inicio(){
-  if(!SEDE || !K){ resultado('err','Código no válido','Escanea el QR que está en la entrada de la cancha.'); return; }
-  cargando('Cargando categorías…');
-  let d; try{ d = await api('qrlistas'); }catch(e){ sinConexion(inicio); return; }
-  if(d.error){ resultado('err','No se pudo abrir',d.error); return; }
-  LISTAS = d.listas||[];
-  $('cats').innerHTML = LISTAS.map((x,i)=>'<button class="cat" data-i="'+i+'">'+esc(lugar(x))+'</button>').join('');
-  $('cats').querySelectorAll('.cat').forEach(b=>{ b.onclick=()=>abrir(LISTAS[+b.dataset.i]); });
-  const previa = LISTAS.find(x=>x.id===leerMem());
-  if(previa) abrir(previa); else ver('v-cats');
+async function buscar(){
+  cargando('Buscando tu nombre…');
+  let d; try{ d = await api('qrrut'); }catch(e){ sinConexion(buscar); return; }
+  if(d.error){
+    if(d.noEsta && dvMalo(RUT)) pedirRut('Ese RUT no es correcto. Revisa los números y el dígito verificador.');
+    else if(d.noEsta && d.registrado) yaRegistrado();
+    else if(d.noEsta) abrirNuevo();
+    else resultado('err', d.sinFecha?'Hoy no hay lista':'No se pudo abrir', d.error, 'Volver', ()=>pedirRut());
+    return;
+  }
+  const L = d.listas, faltan = L.filter(x=>!x.ok), una = L.length===1;
+  if(!faltan.length){ resultado('ya','Ya estabas presente', d.nombre+'\n'+L.map(lugar).join('\n'), 'Marcar a otro jugador', otro); return; }
+  $('conf-nom').textContent = d.nombre;
+  $('conf-lugar').textContent = una ? lugar(L[0]) : 'Hoy apareces en más de una lista. Toca la del entrenamiento al que vienes.';
+  $('conf-listas').replaceChildren(...L.map(x=>{
+    const b = document.createElement('button');
+    b.type='button'; b.className='btn verde'; b.style.marginTop='12px'; b.disabled = x.ok;
+    b.textContent = una ? 'Asistí al entrenamiento' : (x.ok ? x.cat+' · ya marcado' : 'Asistí a '+x.cat);
+    b.onclick = ()=>marcar(x);
+    return b;
+  }));
+  ver('v-conf');
 }
-async function abrir(x){
-  ACTUAL = x; cargando('Cargando la lista…');
-  let d; try{ d = await api('qrlista',{ lista:x.id }); }catch(e){ sinConexion(()=>abrir(x)); return; }
-  if(d.error){ resultado('err', d.sinFecha?'Hoy no hay lista':'No se pudo abrir', d.error, 'Elegir otra categoría', ()=>ver('v-cats')); return; }
-  JUGS = (d.jugadores||[]).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
-  $('lista-tit').textContent = lugar(x);
-  $('q').value=''; pintar(); ver('v-lista');
-}
-function pintar(){
-  const pal = plano($('q').value).split(/\s+/).filter(Boolean);
-  const vis = JUGS.map((p,i)=>({p,i})).filter(o=>{ const n=plano(o.p.nombre); return pal.every(w=>n.includes(w)); });
-  $('jugs').innerHTML = vis.map(({p,i})=>
-    '<button class="jug'+(p.ok?' done':'')+'" data-i="'+i+'"'+(p.ok?' disabled':'')+'><span>'+esc(p.nombre)+(p.sub?'<small>'+esc(p.sub)+'</small>':'')+'</span>'+(p.ok?'<span class="tag">OK</span>':'')+'</button>'
-  ).join('') || '<div class="s" style="padding:24px 0">No encontramos ese nombre.\nRevisa la categoría o avisa a tu entrenador.</div>';
-  $('jugs').querySelectorAll('.jug').forEach(b=>{ b.onclick=()=>{
-    ELEGIDO = JUGS[+b.dataset.i];
-    $('conf-nom').textContent = ELEGIDO.nombre; $('conf-lugar').textContent = SEDE===lugar(ACTUAL) ? SEDE : SEDE+' · '+lugar(ACTUAL);
-    ver('v-conf');
-  }; });
-}
-async function marcar(){
-  const p = ELEGIDO, x = ACTUAL; if(!p) return;
+async function marcar(x){
   cargando('Marcando tu asistencia…');
-  let d; try{ d = await api('qrmarcar',{ lista:x.id, row:p.row, nombre:p.nombre }); }catch(e){ sinConexion(marcar); return; }
-  if(d.error){ resultado('err','No se pudo marcar',d.error,'Volver a la lista',()=>abrir(x)); return; }
-  guardarMem(x.id); p.ok = true;
-  resultado(d.ya?'ya':'ok', d.ya?'Ya estabas presente':'¡Presente!', p.nombre+'\n'+lugar(x)+(d.hora?' · '+d.hora+' h':''), 'Marcar a otro jugador', ()=>abrir(x));
+  let d; try{ d = await api('qrmarcar',{ lista:x.id }); }catch(e){ sinConexion(()=>marcar(x)); return; }
+  if(d.error){ resultado('err','No se pudo marcar',d.error,'Volver',buscar); return; }
+  resultado(d.ya?'ya':'ok', d.ya?'Ya estabas presente':'¡Presente!', d.nombre+'\n'+lugar(x)+(d.hora?' · '+d.hora+' h':''), 'Marcar a otro jugador', otro);
 }
-$('q').oninput = pintar;
-$('btn-cat').onclick = ()=>ver('v-cats');
-$('btn-no').onclick = ()=>ver('v-lista');
-$('btn-si').onclick = marcar;
-inicio();
+/* Jugador que no está en la lista: deja sus datos */
+const CAMPOS = ['nombre','apellido1','apellido2','telJug','ano','apoderado','telApo'];
+function abrirNuevo(){
+  if($('n-rut').value!==formato(RUT)) CAMPOS.forEach(c=>{ $('n-'+c).value=''; });
+  $('n-rut').value = formato(RUT); errorNuevo(''); ver('v-nuevo');
+}
+function errorNuevo(t, campo){
+  $('n-err').textContent = t; $('n-err').classList.toggle('hidden', !t);
+  CAMPOS.forEach(c=>$('n-'+c).classList.toggle('mal', c===campo));
+  if(campo) $('n-'+campo).focus();
+}
+function yaRegistrado(){
+  resultado('ya','Ya tenemos tus datos','Todavía no apareces en la lista de asistencia.\nAvisa a tu entrenador que ya llegaste.','Volver',otro);
+}
+function revisarNuevo(v){
+  const vacio = CAMPOS.find(c=>!v[c]);
+  if(vacio) return ['Completa todos los datos.', vacio];
+  const ano = /^\d{4}$/.test(v.ano) ? +v.ano : 0;
+  if(ano<1940 || ano>new Date().getFullYear()-2) return ['Escribe el año con 4 números, por ejemplo 2012.','ano'];
+  const fono = ['telJug','telApo'].find(c=>{ const n=v[c].replace(/\D/g,'').length; return n<9||n>15; });
+  if(fono) return ['Revisa el teléfono: debe tener 9 números.', fono];
+  return null;
+}
+async function enviarNuevo(){
+  const v = {}; CAMPOS.forEach(c=>{ v[c]=$('n-'+c).value.trim(); });
+  const mal = revisarNuevo(v);
+  if(mal){ errorNuevo(mal[0], mal[1]); return; }
+  cargando('Enviando tus datos…');
+  let d; try{ d = await api('qrnuevo', v); }catch(e){ sinConexion(enviarNuevo); return; }
+  if(d.error){ ver('v-nuevo'); errorNuevo(d.error); $('n-err').scrollIntoView({block:'center'}); return; }
+  if(d.ya){ yaRegistrado(); return; }
+  resultado('ok','¡Datos enviados!', v.nombre+' '+v.apellido1+'\nAvisa a tu entrenador que ya llegaste, para que te considere hoy.','Marcar a otro jugador',otro);
+}
+function otro(){ RUT=''; $('rut').value=''; pedirRut(); }
+
+$('rut').oninput = e => { const i=e.target; if(i.selectionStart===i.value.length) i.value = formato(i.value); };
+$('v-rut').onsubmit = e => {
+  e.preventDefault();
+  RUT = limpio($('rut').value); $('rut').value = formato(RUT);
+  if(RUT.replace(/\D/g,'').length<6){ pedirRut('Escribe el RUT completo, con dígito verificador.'); return; }
+  $('rut').blur(); buscar();
+};
+$('btn-no').onclick = otro;
+$('btn-n-rut').onclick = ()=>pedirRut();
+$('v-nuevo').onsubmit = e => { e.preventDefault(); enviarNuevo(); };
+if(!SEDE || !K) resultado('err','Código no válido','Escanea el QR que está en la entrada de la cancha.');
+else pedirRut();
 </script>
 </body>
 </html>
